@@ -125,3 +125,17 @@ test('taslak: imza kapanisi kesilir, yer tutuculu not reddedilir', () => {
   assert.equal(ai.validateDraft({ message: body + '\n\nİyi çalışmalar,\nAd Soyad' }).draft_text, body);
   assert.throws(() => ai.validateDraft({ message: 'Merhaba [Ad], tanışalım.' }), /yer tutucu/);
 });
+
+test('buyuk sirket ve kamu/egitim kurumu sifir puan alir', () => {
+  for (const size of ['large', 'public_or_education']) {
+    const a = ai.validateAnalysis({ ...good(), business_size: size }, SITE, URLS);
+    assert.deepEqual(Object.values(a.scores), [0, 0, 0, 0, 0]);
+    assert.equal(a.business_size, size);
+  }
+  assert.equal(ai.validateAnalysis({ ...good(), business_size: 'small' }, SITE, URLS).scores.automation, 20);
+});
+
+test('analiz semasi isletme buyuklugunu ister', () => {
+  const p = ai.analysisPrompt({ company_name: 'X', city: 'Ankara', site_text: 'y' });
+  assert.ok(p.schema.required.includes('business_size'));
+});

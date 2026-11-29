@@ -33,6 +33,7 @@ Alınan kararlar:
 - **AI:** OpenAI `gpt-4o-mini` (14 Ocak 2027'de kapatılacak). Günde en fazla 10 analiz ve 5 taslak; puan eşiği 50.
 - **İki metin:** AI her firmaya en fazla 200 karakterlik bağlantı notu yazar; kabul sonrası sabit mesaj (`FOLLOWUP_MESSAGE`) elle gönderilir.
 - **Hedef bölge:** Şimdilik yalnızca Ankara (günde en fazla 10 yeni firma). Ankara'dan müşteri bulunduktan sonra 81 ile geçilecek (bütün iller her aramada birlikte, il başına en fazla 3 yeni firma).
+- **Hedef kitle:** Küçük ve orta ölçekli işletmeler (üretim yerleri, petshop, veteriner, dükkan, küçük ofis). Büyük şirket, zincir, kamu ve üniversite birimleri hedef dışıdır.
 - **Tek temas:** Bir firma için yalnızca bir temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. İkisi de veritabanı seviyesinde uygulanır.
 - **Çalışma yeri:** Kullanıcının kendi bilgisayarı (Windows, Docker). Sunucuya taşınabilir.
 - **Gönderici kimliği:** Şirket unvanı veya MERSİS zorunlu alan değildir; kişi adı ve kısa tanıtım yapılandırılır.

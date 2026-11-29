@@ -99,6 +99,7 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 
 ## Bilmeniz gereken sınırlar
 
+- **Hedef küçük ve orta işletmelerdir.** Üretim yerleri, petshop, veteriner, dükkan ve küçük ofisler aranır; sıra bu gruplar arasında döner. Kamu ve üniversite adresleri, holdingler ve marka/Wikidata etiketli kayıtlar alınmaz. Yapay zekânın "büyük" veya "kamu/eğitim" dediği firmaya 0 puan verilir; bu karar yanılabilir. Web sitesi olmayan işletmeler (yalnızca Instagram veya telefonla çalışanlar) bulunamaz.
 - **OpenStreetMap kapsamı dardır.** Yalnızca haritada web sitesi kayıtlı işletmeler bulunur; Ankara için 29 Kasım 2026 denemesinde bu sayı 380 idi. Günde 10 firmayla yaklaşık 38 günde tükenir. Ek firmaları CSV ile yükleyebilirsiniz.
 - **Kayıtların bir kısmı eskidir.** 10 firmalık gerçek denemede 4 site kapanmış alan adına aitti. Panelde "sitesi okunamayan" olarak sayılır.
 - Yalnızca JavaScript ile içerik gösteren siteler okunamaz veya az metin verir.
@@ -108,7 +109,7 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 
 | Alan | Durum |
 |---|---|
-| Birim testleri (29) ve veritabanı kuralları | Geçti |
+| Birim testleri (34) ve veritabanı kuralları | Geçti |
 | Uçtan uca, sahte site/AI ile (41 kontrol) | Geçti |
 | Gerçek `gpt-4o-mini`: bağlantı notu, 5 hayali firma, 2 tur | 10/10 not 200 karakter sınırında, imzasız |
 | Gerçek Ankara taraması, n8n ile izole ortamda (29 Kasım 2026) | Çalıştı: 66 sn, 10 firma eklendi, 7 sitesi okundu, 3 okunamadı |

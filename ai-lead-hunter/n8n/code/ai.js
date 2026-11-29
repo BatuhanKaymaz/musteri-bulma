@@ -4,6 +4,9 @@
 const SERVICES = ['Özel yazılım geliştirme', 'Yapay zekâ ajanları', 'AI chatbot', 'İş süreçleri otomasyonu',
   'API geliştirme ve entegrasyon', 'Mevcut yazılımların entegrasyonu', 'Şirkete özel otomasyon sistemleri'];
 const SCORE_MAX = { automation: 25, ai_chatbot: 25, software_integration: 20, sme_fit: 15, reliability: 15 };
+const SIZES = ['small', 'medium', 'large', 'public_or_education'];
+// Hedef disi: bu boyuttakiler sifir puan alir, taslak yazilmaz.
+const NOT_TARGET = ['large', 'public_or_education'];
 
 function obj(properties) {
   return { type: 'object', properties, required: Object.keys(properties), additionalProperties: false };
@@ -67,11 +70,12 @@ function analysisPrompt(company) {
     'software_integration 0-20: birden fazla sistem veya sürecin birbirine bağlanması, özel yazılım ihtiyacı. Açıksa 14-20; makulse 8-13; yoksa 0-7.',
     'sme_fit 0-15: küçük/orta ölçekli işletme görünümü. reliability 0-15: sitedeki bilginin ayrıntısı ve somutluğu; metin çok kısa veya genelse 0-6.',
     'possible_needs ve recommended_services birer olasılıktır; ilgili alt puan 10 veya üzeriyse o fırsata uyan hizmeti öner.',
+    'Hedef yalnızca küçük ve orta ölçekli özel işletmelerdir. business_size: "small" (esnaf, dükkan, atölye, küçük ofis), "medium" (orta ölçekli firma), "large" (büyük şirket, holding, çok şubeli zincir, yüzlerce çalışanlı veya ülke çapında pazar lideri), "public_or_education" (kamu, üniversite ve birimleri, enstitü, vakıf, dernek).',
     'confidence 0 ile 1 arasındadır. target_roles: ulaşılması uygun pozisyonlar (ör. Şirket sahibi, Genel Müdür, IT Müdürü).',
   ].join('\n');
   const user = `Firma adı: ${fence(company.company_name)}\nİl: ${fence(company.city)}\nKaynaktaki sektör etiketi: ${fence(company.sector)}\n<site_metni>\n${fence(company.site_text).slice(0, 6000)}\n</site_metni>`;
   const schema = obj({
-    company_summary: str, sector: str, possible_needs: list(str),
+    company_summary: str, sector: str, business_size: { type: 'string', enum: SIZES }, possible_needs: list(str),
     recommended_services: list({ type: 'string', enum: SERVICES }),
     evidence: list(obj({ claim: str, quote: str, url: str })), assumptions: list(str),
     scores: obj(Object.fromEntries(Object.keys(SCORE_MAX).map((k) => [k, { type: 'integer' }]))),
@@ -87,6 +91,7 @@ function draftPrompt(company, sender) {
     'En fazla 160 karakter: bir veya iki kısa cümle. İmza, ad ve link ekleme.',
     '"Merhaba," diye başla, kanıtlardaki somut bir gözleme değin ve gönderen tanıtımından yalnızca ona uyan tek bir konuyu söyle.',
     'Yalnızca verilen kanıtlanmış bilgilere dayan. Referans, müşteri adı, rakam, başarı iddiası veya indirim uydurma.',
+    '"Gördüm" dediğin şey firmanın kendi faaliyeti olmalı ve kanıtlarda geçmeli. Kendi işini firmaya atfetme: ne geliştirdiğini ayrı cümlede "... geliştiriyorum" diye söyle. Firmanın sloganını tekrarlama.',
     'Firmanın bir sorunu olduğunu söyleme, övgü ve genel dolgu cümlesi yazma.',
     '"Saygılarımla" gibi kapanış, imza ve köşeli parantezli yer tutucu ASLA yazma; mesaj son cümleyle biter.',
     'Biçim örneği (aynen kopyalama): "Merhaba, sitenizde randevuların telefonla alındığını gördüm. Randevu için AI chatbot geliştiriyorum; bağlantı kurmak isterim."',
@@ -148,6 +153,8 @@ function validateAnalysis(data, siteText, evidenceUrls) {
     scores[key] = Math.min(Math.max(Math.round(value), 0), max);
   }
   if (typeof d.confidence !== 'number' || !Number.isFinite(d.confidence)) throw new Error('Eksik alan: confidence');
+  const businessSize = SIZES.includes(d.business_size) ? d.business_size : null;
+  if (NOT_TARGET.includes(businessSize)) for (const key of Object.keys(scores)) scores[key] = 0;
   let confidence = Math.min(Math.max(d.confidence, 0), 1);
 
   const haystack = foldText(siteText);
@@ -168,7 +175,7 @@ function validateAnalysis(data, siteText, evidenceUrls) {
   }
   const strings = (a) => a.filter((x) => typeof x === 'string' && x.trim()).slice(0, 10);
   return {
-    company_summary: d.company_summary.slice(0, 1000), sector: d.sector.slice(0, 100),
+    company_summary: d.company_summary.slice(0, 1000), sector: d.sector.slice(0, 100), business_size: businessSize,
     possible_needs: strings(d.possible_needs), recommended_services: strings(d.recommended_services).filter((s) => SERVICES.includes(s)),
     evidence, evidence_urls: [...new Set(evidence.map((e) => e.url).filter(Boolean))], unverified_claims: unverified,
     assumptions: strings(d.assumptions), scores, confidence, score_reason: d.score_reason.slice(0, 1000), target_roles: strings(d.target_roles),

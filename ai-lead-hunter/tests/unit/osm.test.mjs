@@ -26,13 +26,44 @@ test('sonuclar firmaya cevrilir; adsiz ve kamu kurumlari atlanir', () => {
     { type: 'node', id: 8, tags: { name: 'Bir Mudurluk', office: 'government', website: 'https://x.gov.test' } },
   ] }, 'Bursa');
   assert.equal(out.length, 2);
-  assert.deepEqual(out[0], {
+  assert.deepEqual(out[1], {
     company_name: 'Ornek Makine', website: 'https://ornek.test', city: 'Bursa', sector: 'company',
     source_url: 'https://www.openstreetmap.org/node/5', source_name: 'openstreetmap',
   });
-  assert.equal(out[1].website, 'atolye.test');
+  assert.equal(out[0].website, 'atolye.test');
 });
 
 test('bozuk yanit hata verir (sessizce bos donmez)', () => {
   assert.throws(() => parseOverpass({ remark: 'runtime error' }, 'Bursa'));
+});
+
+const el = (id, tags) => ({ type: 'node', id, tags: { website: `https://f${id}.test`, ...tags } });
+
+test('petshop, uretim ve kucuk dukkanlar sorguda; buyuk marketler degil', () => {
+  const q = buildOverpassQuery('Ankara');
+  assert.match(q, /\["shop"\]\["shop"!~"\^\(supermarket\|mall\|department_store\)\$"\]/);
+  assert.match(q, /\["craft"\]/);
+  assert.match(q, /veterinary/);
+});
+
+test('buyuk marka, kamu ve universite kayitlari atlanir', () => {
+  const out = parseOverpass({ elements: [
+    el(1, { name: 'Zincir Magaza', shop: 'clothes', 'brand:wikidata': 'Q1' }),
+    el(2, { name: 'Bilinen Sirket', office: 'company', wikidata: 'Q2' }),
+    el(3, { name: 'Saglik Merkezi', amenity: 'clinic', website: 'https://w3.ornek.edu.tr/saglik/' }),
+    el(4, { name: 'Ilce Birimi', office: 'company', website: 'ornek.bel.tr' }),
+    el(5, { name: 'Malzeme Araştırma ENSTİTÜSÜ', office: 'company' }),
+    el(6, { name: 'Örnek Holding', office: 'company' }),
+    el(7, { name: 'Pati Petshop', shop: 'pet' }),
+  ] }, 'Ankara');
+  assert.deepEqual(out.map((c) => c.company_name), ['Pati Petshop']);
+});
+
+test('uretim, petshop ve dukkanlar sirayla one gelir; ofisler tek basina one yigilmaz', () => {
+  const out = parseOverpass({ elements: [
+    el(1, { name: 'Ofis A', office: 'company' }), el(2, { name: 'Ofis B', office: 'company' }),
+    el(3, { name: 'Dukkan', shop: 'florist' }), el(4, { name: 'Pet', shop: 'pet' }),
+    el(5, { name: 'Atolye', craft: 'carpenter' }), el(6, { name: 'Fabrika', man_made: 'works' }),
+  ] }, 'Ankara');
+  assert.deepEqual(out.map((c) => c.company_name), ['Atolye', 'Pet', 'Dukkan', 'Ofis A', 'Fabrika', 'Ofis B']);
 });
