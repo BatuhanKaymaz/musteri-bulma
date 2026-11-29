@@ -7,7 +7,7 @@ node --test "tests/unit/*.test.mjs"
 if ($LASTEXITCODE -ne 0) { throw 'Birim testleri basarisiz' }
 
 # Kabuktaki degiskenler test.env degerlerini ezmesin.
-Get-ChildItem env: | Where-Object { $_.Name -match '^(AI_|SENDER_|POSTGRES_|N8N_|PANEL_|APP_DB|COMPOSE_)' } |
+Get-ChildItem env: | Where-Object { $_.Name -match '^(AI_|SENDER_|FOLLOWUP_|POSTGRES_|N8N_|PANEL_|APP_DB|COMPOSE_)' } |
     ForEach-Object { Remove-Item "env:$($_.Name)" }
 
 $compose = @('compose', '-p', 'lh-dbtest', '--env-file', 'tests/test.env', '-f', 'docker-compose.yml')

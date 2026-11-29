@@ -45,7 +45,7 @@ function renderPanel(payload) {
       + `<p>${esc(row.summary)}</p>`
       + `<p class="muted">${link(row.website, 'Web sitesi')} · ${link(row.source_url, 'Kayıt kaynağı')} · ${link(search, 'LinkedIn’de ara')} · Hedef: ${esc(row.target_role)}${row.generic_email ? ` · ${esc(row.generic_email)}` : ''}</p>`
       + (evidence ? `<details><summary>Kanıtlar</summary><ul>${evidence}</ul></details>` : '<p class="warn">Doğrulanmış kanıt yok, mesajı dikkatle kontrol edin.</p>')
-      + `<textarea rows="5" readonly>${esc(row.draft_text)}</textarea><p class="muted">Gerekçe: ${esc(row.personalization_reason)}</p>`
+      + `<p class="muted">Bağlantı notu (${String(row.draft_text || '').length} karakter)</p><textarea rows="3" readonly>${esc(row.draft_text)}</textarea><p class="muted">Gerekçe: ${esc(row.personalization_reason)}</p>`
       + contact + '<div>' + (next[row.status] || []).map(([s, l]) => statusButton(row, s, l)).join('') + '</div></div>';
   };
 
@@ -59,7 +59,8 @@ function renderPanel(payload) {
     + `<p>Otomasyon: <strong>${data.paused ? 'DURDURULDU' : 'çalışıyor'}</strong> ${form(data.paused ? 'resume' : 'pause', {}, `<button>${data.paused ? 'Devam ettir' : 'Durdur'}</button>`)}</p>`
     + (data.config_warning ? `<p class="warn">Eksik ayar: ${esc(data.config_warning)}</p>` : '')
     + `<p class="muted">Firma ${esc(c.firma)} · incelenmeyi bekleyen ${esc(c.bekleyen_inceleme)} · sitesi okunamayan ${esc(c.okunamayan)} · analizli ${esc(c.analiz)} · dışlanan ${esc(c.dislanan)} · Veri: © OpenStreetMap katkıcıları (ODbL)</p>`
-    + `<h2>Hazır taslaklar (${data.drafts.length})</h2><p class="muted">Sistem hiçbir şey göndermez. Metni seçip kopyalayın, LinkedIn’de kendiniz gönderin, sonra işaretleyin.</p>`
+    + `<h2>Hazır taslaklar (${data.drafts.length})</h2><p class="muted">Sistem hiçbir şey göndermez. Notu seçip kopyalayın, LinkedIn’de bağlantı isteğini kendiniz gönderin, sonra işaretleyin.</p>`
+    + (data.followup ? `<div class="card"><strong>Bağlantı kabul edilince göndereceğiniz mesaj</strong><textarea rows="14" readonly>${esc(data.followup)}</textarea></div>` : '')
     + (data.drafts.map(card).join('') || '<p>Bekleyen taslak yok.</p>')
     + `<h2>Takipte (${data.active.length})</h2>` + (data.active.map(card).join('') || '<p>Henüz yok.</p>')
     + `<h2>Raporlar</h2>${reports || '<p>Henüz rapor yok.</p>'}<h2>Son hatalar</h2>${errors ? `<ul>${errors}</ul>` : '<p>Yok.</p>'}`);

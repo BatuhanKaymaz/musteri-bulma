@@ -141,7 +141,11 @@ SELECT pg_temp.assert(jsonb_array_length(ctx_analysis() -> 'companies') = 0, 'gu
 UPDATE app_settings SET value = 'false' WHERE key = 'automation_paused';
 UPDATE app_settings SET value = '50' WHERE key = 'draft_daily_limit';
 INSERT INTO app_settings(key, value) VALUES ('minimum_lead_score', '50') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
-UPDATE app_settings SET value = 'Deneme' WHERE key IN ('sender_name', 'sender_intro');
+UPDATE app_settings SET value = '' WHERE key = 'sender_name';
+UPDATE app_settings SET value = 'Deneme tanitimi' WHERE key = 'sender_intro';
+INSERT INTO app_settings(key, value) VALUES ('followup_message', E'bir\niki') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+SELECT pg_temp.assert(panel_data() ->> 'followup' = E'bir\niki', 'panel takip mesajini verir');
+SELECT pg_temp.assert(panel_data() ->> 'config_warning' IS NULL, 'gonderen adi zorunlu degil');
 SELECT pg_temp.assert(ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_build_object('company_name', 'Toplu 1')), 'uygun firma taslak sirasinda');
 SELECT save_draft(jsonb_build_object('company_id', id, 'model', 'm', 'error', 'x')) FROM companies, generate_series(1, 2) WHERE company_name = 'Toplu 1';
 SELECT pg_temp.assert(NOT (ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_build_object('company_name', 'Toplu 1'))), 'iki hatadan sonra tekrar denenmez');

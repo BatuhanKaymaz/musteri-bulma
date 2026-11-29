@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const base = ['compose', '-p', 'lh-test', '--env-file', 'tests/test.env', '-f', 'docker-compose.yml', '-f', 'docker-compose.test.yml'];
 // Kabuktaki degiskenler test.env'i ezmesin.
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(AI_|SENDER_|POSTGRES_|N8N_|PANEL_|APP_DB)/.test(k)));
+const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(AI_|SENDER_|FOLLOWUP_|POSTGRES_|N8N_|PANEL_|APP_DB)/.test(k)));
 const dc = (args, opts = {}) => execFileSync('docker', [...base, ...args], { cwd: root, env, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], ...opts });
 const URL_BASE = 'http://localhost:5690';
 const AUTH = 'Basic ' + Buffer.from('test:testonlypanel').toString('base64');
@@ -84,7 +84,9 @@ try {
   const res = await fetch(`${URL_BASE}/webhook/panel`, { headers: { authorization: AUTH } });
   const page = await res.text();
   const raw = page.replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-  check('panel: taslak gorunur', res.status === 200 && raw.includes('Deneme Kişi'), true);
+  check('panel: taslak gorunur', res.status === 200 && raw.includes('siparişlerin elle takip edildiğini'), true);
+  check('takip mesaji .env satirlariyla gelir', query("SELECT value = E'Takip birinci satır.\n\n• İkinci satır | son' FROM app_settings WHERE key = 'followup_message'"), 't');
+  check('panel: takip mesaji gorunur', raw.includes('Takip birinci satır.\n\n• İkinci satır | son'), true);
   const token = /name="token" value="([0-9a-f]{64})"/.exec(raw)?.[1];
   check('panel: oturum anahtari ve mutlak form adresi', Boolean(token) && raw.includes(`action="${URL_BASE}/webhook/panel-action"`), true);
   check('panel: AI metni HTML olarak calismaz', page.includes('<b>Metal'), false);

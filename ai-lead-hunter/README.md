@@ -31,9 +31,9 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
    | `AI_API_KEY` | Sağlayıcınızdan aldığınız anahtar |
    | `AI_MODEL` | Model adı. OpenAI için kullanılan: `gpt-4o-mini` |
    | `AI_BASE_URL` | Yalnızca `openai_compatible` için. OpenAI: `https://api.openai.com/v1` |
-   | `SENDER_NAME` | Adınız (taslaklarda aynen geçer) |
-   | `SENDER_INTRO` | Sizi anlatan tek cümle |
-   | `DISCOVERY_CITIES` | Taranacak iller, virgülle |
+      | `SENDER_INTRO` | Sizi anlatan tek cümle (boşsa taslak üretilmez) |
+   | `FOLLOWUP_MESSAGE` | Bağlantı kabul edilince göndereceğiniz sabit mesaj. Tek satır, çift tırnak içinde; satır sonu için `\n` |
+   | `DISCOVERY_CITIES` | Taranacak iller, virgülle (örnek dosyada 81 ilin tamamı) |
 
 2. `setup.ps1` betiğini tekrar çalıştırın. `.env` her değiştiğinde bunu yapın.
 3. `http://localhost:5678` adresinde n8n hesabınızı oluşturun (ilk giren kişi yönetici olur; hemen yapın).
@@ -45,13 +45,17 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 
 1. "Hazır taslaklar" bölümünde firmayı, puanı ve kanıtları okuyun.
 2. "LinkedIn'de ara" ile kişiyi bulun; isterseniz pozisyonunu ve bağlantısını kaydedin.
-3. Taslağı seçip kopyalayın, gerekiyorsa düzeltin, LinkedIn'den **kendiniz** gönderin.
-4. "Gönderdim" deyin; cevap geldikçe durumu güncelleyin.
+3. Bağlantı notunu (en fazla 200 karakter) kopyalayın, gerekiyorsa düzeltin, bağlantı isteğini LinkedIn'den **kendiniz** gönderin.
+4. "Gönderdim" deyin. Kişi kabul edince paneldeki sabit mesajı yine kendiniz gönderin; cevap geldikçe durumu güncelleyin.
 5. "İlgilenmiyor" işaretlenen firma bir daha listeye gelmez (geri alınamaz).
 
 **İlk çalıştırma için beklemek istemiyorsanız:** n8n'de **AI Lead Hunter** workflow'unu açıp "Elle çalıştır" düğümünden "Execute workflow" deyin. Bütün aşamalar sırayla çalışır. (Panelde otomasyon durdurulmuşsa hiçbir iş alınmaz.)
 
 **CSV yüklemek:** `http://localhost:5678/form/csv-import` (panel parolasıyla). Sütunlar: `company_name, website, city, sector, source_url`. Dosya UTF-8 olmalı (Excel'de "CSV UTF-8" seçin).
+
+> **Ücretsiz LinkedIn hesabında notlu bağlantı isteği ayda yaklaşık 5 tanedir.** Hakkınız bitince isteği notsuz gönderin; sabit mesaj yine kullanılabilir.
+
+**İl sırası:** her keşif sıradaki ili tarar. Bir il günlük firma limitini (20) genellikle tek başına doldurur; bu durumda 81 ilin tamamı yaklaşık 81 günde taranır.
 
 ## Workflow ve çalışma saatleri
 

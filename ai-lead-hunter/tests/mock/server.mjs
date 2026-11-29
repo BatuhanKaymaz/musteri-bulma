@@ -29,7 +29,7 @@ function aiReply(request) {
   const wantsDraft = user.includes('"personalization_reason"');
   let text;
   if (wantsDraft) {
-    text = JSON.stringify({ message: 'Merhaba, ben Deneme Kişi. Sipariş takibinizi kolaylaştıracak bir otomasyon ilginizi çeker mi?', personalization_reason: 'Sitedeki sipariş takibi ifadesi' });
+    text = JSON.stringify({ message: 'Merhaba, siparişlerin elle takip edildiğini gördüm. Otomasyon üzerine bağlantı kurmak isterim.', personalization_reason: 'Sitedeki sipariş takibi ifadesi' });
   } else if (user.includes('Test Lojistik')) {
     text = 'Bu gecerli bir JSON degil';
   } else {

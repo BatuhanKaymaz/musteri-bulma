@@ -43,6 +43,6 @@ Elle girilen karar verici adı ve profil bağlantısı kişisel veridir. Şahıs
 
 - [ ] Yukarıdaki üç soru yanıtlandı
 - [ ] AI sağlayıcısının veri şartları okundu
-- [ ] `SENDER_NAME` ve `SENDER_INTRO` doğru, abartısız
+- [ ] `SENDER_INTRO` ve `FOLLOWUP_MESSAGE` doğru, abartısız
 - [ ] İlk 10 taslak elle kontrol edildi
 - [ ] "İlgilenmiyor" diyen herkesin panelde işaretleneceği alışkanlığı kuruldu

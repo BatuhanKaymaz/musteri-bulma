@@ -36,6 +36,13 @@ test('LinkedIn arama baglantisi kullanicinin tiklayacagi bir adrestir', () => {
   assert.match(renderPanel(payload), /href="https:\/\/www\.linkedin\.com\/search\/results\/people\/\?keywords=/);
 });
 
+test('takip mesaji satirlariyla ve kacirilarak gosterilir, not uzunlugu yazilir', () => {
+  const html = renderPanel({ ...payload, data: { ...payload.data, followup: 'Birinci satır\nİkinci </textarea><b>satır' } });
+  assert.match(html, /Birinci satır\nİkinci &lt;\/textarea&gt;&lt;b&gt;satır/);
+  assert.match(html, /Bağlantı notu \(\d+ karakter\)/);
+  assert.doesNotMatch(renderPanel(payload), /kabul edilince/);
+});
+
 test('gecersiz oturumda yalnizca mesaj gosterilir', () => {
   const html = renderPanel({ token: '', data: null, message: 'Oturum gecersiz' });
   assert.match(html, /Oturum gecersiz/);

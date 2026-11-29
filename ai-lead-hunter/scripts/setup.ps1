@@ -50,7 +50,7 @@ Write-Host ''
 Write-Host "Kurulum tamam."
 Write-Host "n8n yonetimi : http://localhost:$port   (ilk giriste hesap olusturun)"
 Write-Host "Takip paneli : http://localhost:$port/webhook/panel   (kullanici: $($envMap['PANEL_USER']), parola: .env icindeki PANEL_PASSWORD)"
-foreach ($key in 'AI_PROVIDER', 'AI_API_KEY', 'AI_MODEL', 'SENDER_NAME', 'SENDER_INTRO') {
+foreach ($key in 'AI_PROVIDER', 'AI_API_KEY', 'AI_MODEL', 'SENDER_INTRO', 'FOLLOWUP_MESSAGE') {
     if (-not $envMap[$key] -or $envMap[$key] -like 'CHANGE_ME*') {
         Write-Warning "$key bos. .env dosyasini doldurup bu betigi tekrar calistirin."
     }

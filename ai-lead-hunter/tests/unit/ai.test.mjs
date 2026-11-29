@@ -59,9 +59,11 @@ test('site metni veri olarak isaretlenir ve etiketten kacamaz', () => {
   assert.equal(p.user.split('</site_metni>').length, 2);
 });
 
-test('taslak yonergesi gonderen adiyla acilis cumlesini zorunlu tutar', () => {
-  const p = ai.draftPrompt({ company_name: 'A', analysis: {} }, { name: 'Deneme Kisi', intro: 'x' });
-  assert.ok(p.system.includes('"Merhaba, ben Deneme Kisi."'));
+test('taslak yonergesi kisa baglanti notu ister, gonderen tanitimini verir', () => {
+  const p = ai.draftPrompt({ company_name: 'A', analysis: {} }, { intro: 'Otomasyon yazilimi gelistiriyorum.' });
+  assert.match(p.system, /bağlantı isteği notu/i);
+  assert.match(p.system, /160 karakter/);
+  assert.ok(p.user.includes('Otomasyon yazilimi gelistiriyorum.'));
 });
 
 test('yanit ayristirma', () => {
@@ -108,11 +110,10 @@ test('eksik alan reddedilir, aralik disi deger kirpilir', () => {
   assert.equal(a.confidence, 1);
 });
 
-test('taslak: gonderen adi sart, 600 karakter siniri, bos reddi', () => {
-  const sender = 'Deneme Kisi';
-  const d = { message: `Merhaba, ben ${sender}. Sipariş takibinizi kolaylaştırabilirim.`, personalization_reason: 'r' };
-  assert.equal(ai.validateDraft(d, sender).draft_text, d.message);
-  assert.throws(() => ai.validateDraft({ ...d, message: 'Merhaba' }, sender), /gonderen/i);
-  assert.throws(() => ai.validateDraft({ ...d, message: sender + 'a'.repeat(600) }, sender), /600/);
-  assert.throws(() => ai.validateDraft({ message: '' }, sender));
+test('taslak: 200 karakter siniri, bos reddi', () => {
+  const d = { message: 'Merhaba, sitenizde siparişlerin telefonla alındığını gördüm. Tanışmak isterim.', personalization_reason: 'r' };
+  assert.equal(ai.validateDraft(d).draft_text, d.message);
+  assert.equal(ai.validateDraft({ ...d, message: 'a'.repeat(200) }).draft_text.length, 200);
+  assert.throws(() => ai.validateDraft({ ...d, message: 'a'.repeat(201) }), /200/);
+  assert.throws(() => ai.validateDraft({ message: '' }));
 });

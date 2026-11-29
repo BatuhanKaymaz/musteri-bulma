@@ -167,7 +167,7 @@ return ctx.companies.map((c) => {
   const prompt = draftPrompt(c, ctx.sender);
   return { json: {
     ...buildRequest(ctx.ai, prompt.system, prompt.user, prompt.schema, 800),
-    company_id: c.id, provider: ctx.ai.provider, model: ctx.ai.model, sender_name: ctx.sender.name,
+    company_id: c.id, provider: ctx.ai.provider, model: ctx.ai.model,
     target_role: c.analysis?.target_roles?.[0] ?? 'Şirket sahibi',
   } };
 });`),
@@ -180,7 +180,7 @@ return $input.all().map((item, i) => {
   const result = { company_id: req.company_id, model: req.model, input_tokens: reply.input_tokens, output_tokens: reply.output_tokens, target_role: req.target_role };
   if (reply.error) return { json: { ...result, error: reply.error } };
   try {
-    return { json: { ...result, ...validateDraft(reply.data, req.sender_name) } };
+    return { json: { ...result, ...validateDraft(reply.data) } };
   } catch (e) {
     return { json: { ...result, error: e.message } };
   }
@@ -252,7 +252,7 @@ const lanes = [
   ['2. Web sitesi inceleme', pipeline, enrich],
   ['3. AI analizi', pipeline, analyze],
   ['4. Puanlama', pipeline, score],
-  ['5. LinkedIn mesaj taslağı (gönderilmez)', pipeline, draft],
+  ['5. LinkedIn bağlantı notu taslağı (gönderilmez)', pipeline, draft],
   ['6. Rapor', pipeline, report],
   ['CSV yükleme formu', [csvForm], csv],
   ['Takip paneli: açılış', [panelOpen], panelView],
