@@ -26,7 +26,7 @@ function windows1254(text) {
 
 function aiReply(request) {
   const user = request.messages.map((m) => m.content).join('\n');
-  const wantsDraft = Boolean(request.output_config?.format?.schema?.properties?.message);
+  const wantsDraft = user.includes('"personalization_reason"');
   let text;
   if (wantsDraft) {
     text = JSON.stringify({ message: 'Merhaba, ben Deneme Kişi. Sipariş takibinizi kolaylaştıracak bir otomasyon ilginizi çeker mi?', personalization_reason: 'Sitedeki sipariş takibi ifadesi' });
@@ -44,7 +44,7 @@ function aiReply(request) {
       confidence: 0.8, score_reason: 'Elle yürüyen süreç', target_roles: ['Genel Müdür'],
     });
   }
-  return { content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: 100, output_tokens: 50 } };
+  return { choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 50 } };
 }
 
 http.createServer((req, res) => {
@@ -55,8 +55,8 @@ http.createServer((req, res) => {
     const send = (status, type, content) => { res.writeHead(status, { 'content-type': type }); res.end(content); };
     console.log(req.method, host, req.url);
     if (host === 'mock.test' && req.url === '/api/interpreter') return send(200, 'application/json', JSON.stringify(overpass));
-    if (host === 'mock.test' && req.url === '/v1/messages') {
-      if (req.headers['x-api-key'] !== 'fake-test-key' || !req.headers['anthropic-version']) return send(401, 'application/json', '{"error":{"message":"baslik eksik"}}');
+    if (host === 'mock.test' && req.url === '/v1/chat/completions') {
+      if (req.headers.authorization !== 'Bearer fake-test-key') return send(401, 'application/json', '{"error":{"message":"baslik eksik"}}');
       return send(200, 'application/json', JSON.stringify(aiReply(JSON.parse(body))));
     }
     if (host === 'testlojistik.test' && req.url === '/') {

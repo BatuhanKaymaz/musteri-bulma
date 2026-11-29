@@ -37,10 +37,7 @@ async function ready() {
   throw new Error('panel hazir olmadi');
 }
 
-const WF = {
-  discovery: 'lhWf01Discovry01', enrich: 'lhWf02Enrich0001', analyze: 'lhWf04Analysis01',
-  score: 'lhWf05Qualify001', draft: 'lhWf07Draft00001', report: 'lhWf10Report0001',
-};
+const MAIN = 'lhMain0000000001';
 
 try {
   dc(['down', '-v', '--remove-orphans']);
@@ -53,42 +50,34 @@ try {
   await ready();
   check('kurulum: workflow ice aktarma ve yayinlama', true, true);
 
-  // WF-01
-  run(WF.discovery);
+  // Tek calistirma butun asamalari sirayla yurutur.
+  run(MAIN);
   check('kesif: ayni domain tek kayit', query('SELECT count(*) FROM companies'), '3');
-  run(WF.discovery);
-  check('kesif: tekrar calisinca cogalmaz', query('SELECT count(*) FROM companies'), '3');
   check('kesif: kaynak ve tarih saklanir', query("SELECT count(*) FROM companies WHERE source_url LIKE 'https://www.openstreetmap.org/node/%' AND collected_at IS NOT NULL"), '3');
-
-  // WF-02
-  run(WF.enrich);
   const makine = "(SELECT id FROM companies WHERE domain = 'testmakine.test')";
   check('inceleme: alt sayfalar okunur', query(`SELECT enrichment_status || ':' || jsonb_array_length(evidence_urls) FROM companies WHERE id = ${makine}`), 'enriched:3');
   check('inceleme: yalnizca kurumsal adres', query(`SELECT generic_email FROM companies WHERE id = ${makine}`), 'info@testmakine.test');
   check('inceleme: script metne girmez', query(`SELECT site_text LIKE '%gizli()%' FROM companies WHERE id = ${makine}`), 'f');
   check('inceleme: windows-1254 bozulmaz', query("SELECT site_text LIKE '%Şehirler arası taşımacılık%Iğdır, İzmir%' FROM companies WHERE domain = 'testlojistik.test'"), 't');
   check('inceleme: SSRF korumasi ic adresi engeller', query("SELECT enrichment_status || ':' || coalesce(site_text, '-') FROM companies WHERE domain = 'ic-ag.test'"), 'failed:-');
-
-  // WF-04 + WF-05
-  run(WF.analyze);
   check('analiz: yalnizca gecerli yanit kaydedilir', query('SELECT count(*) FROM lead_analysis'), '1');
   check('analiz: uydurma alinti atilir', query("SELECT jsonb_array_length(analysis_json -> 'evidence') || ':' || jsonb_array_length(analysis_json -> 'unverified_claims') FROM lead_analysis"), '1:1');
   check('analiz: gecersiz JSON sayilir ve loglanir', query("SELECT c.analysis_failures || ':' || (SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-04') FROM companies c WHERE domain = 'testlojistik.test'"), '1:1');
-  check('analiz: token kullanimi yazilir', query("SELECT count(*) || ':' || sum(input_tokens) FROM ai_usage"), '2:200');
-  run(WF.analyze);
-  run(WF.analyze);
-  check('analiz: iki denemeden sonra birakilir, kopya yok', query("SELECT (SELECT count(*) FROM lead_analysis) || ':' || (SELECT analysis_failures FROM companies WHERE domain = 'testlojistik.test') || ':' || (SELECT count(*) FROM ai_usage)"), '1:2:3');
-  run(WF.score);
-  check('puanlama', query('SELECT lead_score FROM lead_analysis'), '79');
+  check('puanlama ayni calismada', query('SELECT lead_score FROM lead_analysis'), '79');
+  check('taslak ayni calismada', query("SELECT count(*) || ':' || min(status) || ':' || min(target_role) FROM outreach"), '1:draft:Genel Müdür');
+  check('token kullanimi yazilir', query("SELECT count(*) || ':' || sum(input_tokens) FROM ai_usage"), '3:300');
+  check('rapor ayni calismada', query("SELECT (content ->> 'bulunan_firma') || ':' || (content ->> 'taslak') || ':' || (content ->> 'gonderildi') FROM reports WHERE period_type = 'daily'"), '3:1:0');
+  run(MAIN);
+  run(MAIN);
+  check('tekrar calisinca firma, analiz, taslak cogalmaz', query("SELECT (SELECT count(*) FROM companies) || ':' || (SELECT count(*) FROM lead_analysis) || ':' || (SELECT count(*) FROM outreach)"), '3:1:1');
+  check('analiz: iki denemeden sonra birakilir', query("SELECT analysis_failures || ':' || (SELECT count(*) FROM ai_usage) FROM companies WHERE domain = 'testlojistik.test'"), '2:4');
 
-  // WF-07
-  run(WF.draft);
-  run(WF.draft);
-  check('taslak: firma basina tek taslak', query("SELECT count(*) || ':' || min(status) || ':' || min(target_role) FROM outreach"), '1:draft:Genel Müdür');
-
-  // WF-10
-  run(WF.report);
-  check('rapor', query("SELECT content ->> 'bulunan_firma' || ':' || (content ->> 'taslak') || ':' || (content ->> 'gonderildi') FROM reports WHERE period_type = 'daily'"), '3:1:0');
+  // Bir asama hata verirse digerleri calismaya devam eder.
+  query("UPDATE app_settings SET value = 'http://mock.test/yok' WHERE key = 'overpass_url'");
+  query("UPDATE companies SET enrichment_status = 'pending', enriched_at = NULL WHERE domain = 'testlojistik.test'");
+  run(MAIN);
+  check('kesif hatasi sonraki asamalari durdurmaz ve loglanir', query("SELECT enrichment_status || ':' || (SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-01') FROM companies WHERE domain = 'testlojistik.test'"), 'enriched:1');
+  query("UPDATE app_settings SET value = 'http://mock.test/api/interpreter' WHERE key = 'overpass_url'");
 
   // WF-11
   check('panel: parolasiz 401', (await fetch(`${URL_BASE}/webhook/panel`)).status, 401);
@@ -116,10 +105,10 @@ try {
   await post({ token, action: 'pause' });
   check('panel: otomasyon durdurulur', query("SELECT value FROM app_settings WHERE key = 'automation_paused'"), 'true');
   query('DELETE FROM companies WHERE domain = \'testlojistik.test\'');
-  run(WF.discovery);
+  run(MAIN);
   check('durdurma: kesif calismaz', query('SELECT count(*) FROM companies'), '2');
   await post({ token, action: 'resume' });
-  run(WF.discovery);
+  run(MAIN);
   check('devam: silinen firma geri gelir, dislanan degismez', query("SELECT count(*) || ':' || count(*) FILTER (WHERE excluded_at IS NOT NULL) FROM companies"), '3:1');
 
   // WF-01b: CSV formu
@@ -134,8 +123,8 @@ try {
   // WF-00: canli (webhook) bir calisma hata verince kaydedilir.
   query('REVOKE EXECUTE ON FUNCTION panel_open() FROM PUBLIC, app_user');
   await fetch(`${URL_BASE}/webhook/panel`, { headers: { authorization: AUTH } });
-  for (let i = 0; i < 20 && query("SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-11 Takip Paneli'") === '0'; i++) await sleep(1000);
-  check('hata workflow\'u hatayi kaydeder', query("SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-11 Takip Paneli'"), '1');
+  for (let i = 0; i < 20 && query("SELECT count(*) FROM workflow_errors WHERE workflow_name = 'AI Lead Hunter'") === '0'; i++) await sleep(1000);
+  check('hata workflow\'u hatayi kaydeder', query("SELECT count(*) FROM workflow_errors WHERE workflow_name = 'AI Lead Hunter'"), '1');
   query('GRANT EXECUTE ON FUNCTION panel_open() TO PUBLIC');
 
   // Kalicilik

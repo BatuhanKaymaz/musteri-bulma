@@ -1,4 +1,4 @@
-// Workflow JSON dosyalarini uretir:  node n8n/build.mjs
+// Tek workflow JSON'unu uretir:  node n8n/build.mjs
 // Kaynak bu dosya ve code/*.js'dir. n8n arayuzunde yapilan degisiklikler
 // bir sonraki kurulumda bu JSON'larla ezilir.
 import fs from 'node:fs';
@@ -11,7 +11,7 @@ const lib = (file) => fs.readFileSync(path.join(here, 'code', file), 'utf8').rep
 const DB = { postgres: { id: 'lhCredPostgres01', name: 'LeadHunter DB' } };
 const AI = { httpHeaderAuth: { id: 'lhCredAiHeader01', name: 'LeadHunter AI' } };
 const PANEL = { httpBasicAuth: { id: 'lhCredPanelAuth1', name: 'LeadHunter Panel' } };
-const ERROR_WF = 'lhWf00Error00001';
+const WORKFLOW_ID = 'lhMain0000000001';
 const USER_AGENT = 'ai-lead-hunter/1.1';
 
 const node = (name, type, typeVersion, parameters, extra = {}) => ({ name, type: `n8n-nodes-base.${type}`, typeVersion, parameters, ...extra });
@@ -29,7 +29,7 @@ const page = (name) => node(name, 'httpRequest', 4.2, {
   options: { timeout: 15000, response: { response: { fullResponse: true, neverError: true, responseFormat: 'file', outputPropertyName: 'data' } } },
 }, { onError: 'continueRegularOutput' });
 
-const aiCall = () => node('AI çağrısı', 'httpRequest', 4.2, {
+const aiCall = (name) => node(name, 'httpRequest', 4.2, {
   method: 'POST',
   url: '={{ $json.url }}',
   authentication: 'genericCredentialType',
@@ -42,44 +42,14 @@ const aiCall = () => node('AI çağrısı', 'httpRequest', 4.2, {
   options: { timeout: 180000, batching: { batch: { batchSize: 1, batchInterval: 2000 } } },
 }, { credentials: AI, onError: 'continueRegularOutput', retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 });
 
-// triggers: ayni ilk dugume baglanan tetikleyiciler; chain: sirali dugumler.
-function workflow(id, name, chains, settings = {}) {
-  const nodes = [];
-  const connections = {};
-  chains.forEach(({ triggers, chain }, row) => {
-    [...triggers, ...chain].forEach((n) => {
-      const column = triggers.includes(n) ? 0 : chain.indexOf(n) + 1;
-      const offset = triggers.includes(n) ? triggers.indexOf(n) * 120 : 0;
-      nodes.push({ id: `${id}-${nodes.length}`, position: [column * 220, row * 320 + offset], ...n });
-    });
-    const link = (from, to) => { connections[from.name] = { main: [[{ node: to.name, type: 'main', index: 0 }]] }; };
-    triggers.forEach((t) => link(t, chain[0]));
-    chain.slice(1).forEach((n, i) => link(chain[i], n));
-  });
-  return {
-    id, name, active: false, nodes, connections, pinData: {},
-    settings: { executionOrder: 'v1', timezone: 'Europe/Istanbul', ...(id === ERROR_WF ? {} : { errorWorkflow: ERROR_WF }), ...settings },
-  };
-}
-const single = (triggers, chain) => [{ triggers, chain }];
-
-const workflows = {};
-
-workflows['wf-00-error-handler'] = workflow(ERROR_WF, 'WF-00 Hata Kaydı', single(
-  [node('Hata tetikleyici', 'errorTrigger', 1, {})],
-  [sql('Hatayı yaz', 'SELECT log_error($1, $2, $3, $4)',
-    `String($json.workflow?.name ?? '?'), String($json.execution?.lastNodeExecuted ?? $json.trigger?.error?.node?.name ?? '?'), String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'bilinmeyen hata'), String($json.execution?.id ?? '')`)],
-));
-
-workflows['wf-01-company-discovery'] = workflow('lhWf01Discovry01', 'WF-01 Firma Keşfi', single(
-  [schedule('0 7 * * *'), manual()],
-  [
-    sql('Bağlam', 'SELECT ctx_discovery() AS ctx'),
-    code('Sorgu hazırla', `${lib('osm.js')}
+// Seritler: her biri bir not + sirali dugumler.
+const discovery = [
+    sql('Keşif: bağlam', 'SELECT ctx_discovery() AS ctx'),
+    code('Keşif: sorgu', `${lib('osm.js')}
 const ctx = $input.first().json.ctx;
 if (!(ctx.quota > 0)) return [];
 return [{ json: { url: ctx.overpass_url, query: buildOverpassQuery(ctx.city), city: ctx.city, quota: ctx.quota } }];`),
-    node('Overpass', 'httpRequest', 4.2, {
+    node('Keşif: OpenStreetMap', 'httpRequest', 4.2, {
       method: 'POST',
       url: '={{ $json.url }}',
       sendHeaders: true,
@@ -88,55 +58,27 @@ return [{ json: { url: ctx.overpass_url, query: buildOverpassQuery(ctx.city), ci
       contentType: 'form-urlencoded',
       bodyParameters: { parameters: [{ name: 'data', value: '={{ $json.query }}' }] },
       options: { timeout: 90000 },
-    }, { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 }),
-    code('Sonuçları dönüştür', `${lib('osm.js')}
-const request = $('Sorgu hazırla').first().json;
-const companies = parseOverpass($input.first().json, request.city);
-return [{ json: { companies, quota: request.quota } }];`),
-    sql('Kaydet', 'SELECT import_companies($1::jsonb, $2::int) AS eklenen', 'JSON.stringify($json.companies), $json.quota'),
-  ],
-));
+    }, { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000, onError: 'continueRegularOutput' }),
+    code('Keşif: dönüştür', `${lib('osm.js')}
+const request = $('Keşif: sorgu').first().json;
+let companies = [];
+let error = '';
+try {
+  companies = parseOverpass($input.first().json, request.city);
+} catch (e) {
+  error = 'OpenStreetMap sorgusu basarisiz (' + request.city + '): ' + e.message;
+}
+return [{ json: { companies, quota: request.quota, error } }];`),
+    sql('Keşif: kaydet', "SELECT import_companies($1::jsonb, $2::int) AS eklenen, CASE WHEN $3 <> '' THEN log_error('WF-01', 'Keşif', $3) END", 'JSON.stringify($json.companies), $json.quota, $json.error'),
+];
 
-workflows['wf-01b-csv-import'] = workflow('lhWf01bCsvImp001', 'WF-01b CSV İçe Aktarma', single(
-  [node('CSV formu', 'formTrigger', 2.2, {
-    path: 'csv-import',
-    authentication: 'basicAuth',
-    formTitle: 'Firma listesi yükle',
-    formDescription: 'UTF-8 CSV. Sütunlar: company_name, website, city, sector, source_url',
-    formFields: { values: [{ fieldLabel: 'Dosya', fieldType: 'file', acceptFileTypes: '.csv', multipleFiles: false, requiredField: true }] },
-    options: {},
-  }, { credentials: PANEL, webhookId: 'csv-import' })],
-  [
-    node('CSV oku', 'extractFromFile', 1, { operation: 'csv', binaryPropertyName: 'Dosya', options: { headerRow: true } }),
-    code('Satırları hazırla', `const today = new Date().toISOString().slice(0, 10);
-const pick = (row, ...names) => {
-  for (const [key, value] of Object.entries(row)) {
-    if (names.includes(key.replace(/^\\uFEFF/, '').trim().toLowerCase())) return String(value ?? '').trim();
-  }
-  return '';
-};
-const companies = $input.all().map(({ json: row }) => ({
-  company_name: pick(row, 'company_name', 'firma_adi', 'firma'),
-  website: pick(row, 'website', 'web_sitesi'),
-  city: pick(row, 'city', 'sehir', 'il'),
-  sector: pick(row, 'sector', 'sektor'),
-  source_url: pick(row, 'source_url', 'kaynak') || 'csv-import:' + today,
-  source_name: 'csv',
-}));
-return [{ json: { companies } }];`),
-    sql('Kaydet', 'SELECT import_companies($1::jsonb, 5000) AS eklenen', 'JSON.stringify($json.companies)'),
-  ],
-));
-
-workflows['wf-02-company-enrichment'] = workflow('lhWf02Enrich0001', 'WF-02 Firma İnceleme', single(
-  [schedule('*/30 * * * *'), manual()],
-  [
-    sql('Bağlam', 'SELECT ctx_enrichment() AS ctx'),
-    code('Adresleri hazırla', `${lib('site.js')}
+const enrich = [
+    sql('İnceleme: bağlam', 'SELECT ctx_enrichment() AS ctx'),
+    code('İnceleme: adresler', `${lib('site.js')}
 return $input.first().json.ctx.companies.map((c) => ({ json: { id: c.id, url: safeUrl(c.website) || 'http://gecersiz.invalid/' } }));`),
-    page('Ana sayfa'),
-    code('Bağlantıları seç', `${lib('site.js')}
-const requests = $('Adresleri hazırla').all();
+    page('İnceleme: ana sayfa'),
+    code('İnceleme: bağlantılar', `${lib('site.js')}
+const requests = $('İnceleme: adresler').all();
 const out = [];
 const responses = $input.all();
 for (let i = 0; i < responses.length; i++) {
@@ -154,9 +96,9 @@ for (let i = 0; i < responses.length; i++) {
   links.forEach((link, n) => out.push({ json: { id, url: link, home: n === 0 ? home : null, skip: false } }));
 }
 return out;`),
-    page('Alt sayfalar'),
-    code('Birleştir', `${lib('site.js')}
-const requests = $('Bağlantıları seç').all();
+    page('İnceleme: alt sayfalar'),
+    code('İnceleme: birleştir', `${lib('site.js')}
+const requests = $('İnceleme: bağlantılar').all();
 const responses = $input.all();
 const companies = new Map();
 for (let i = 0; i < responses.length; i++) {
@@ -184,15 +126,12 @@ return [...companies.values()].map((c) => {
     description: homeOk ? c.home.text.slice(0, 300) : '',
   } };
 });`),
-    sql('Kaydet', 'SELECT save_enrichment($1::jsonb)', 'JSON.stringify($json)'),
-  ],
-));
+    sql('İnceleme: kaydet', 'SELECT save_enrichment($1::jsonb)', 'JSON.stringify($json)'),
+];
 
-workflows['wf-04-ai-lead-analysis'] = workflow('lhWf04Analysis01', 'WF-04 AI Analizi', single(
-  [schedule('10 * * * *'), manual()],
-  [
-    sql('Bağlam', 'SELECT ctx_analysis() AS ctx'),
-    code('İstekleri hazırla', `${lib('ai.js')}
+const analyze = [
+    sql('Analiz: bağlam', 'SELECT ctx_analysis() AS ctx'),
+    code('Analiz: istek', `${lib('ai.js')}
 const ctx = $input.first().json.ctx;
 return ctx.companies.map((c) => {
   const prompt = analysisPrompt(c);
@@ -201,9 +140,9 @@ return ctx.companies.map((c) => {
     company_id: c.id, provider: ctx.ai.provider, model: ctx.ai.model, site_text: c.site_text, evidence_urls: c.evidence_urls,
   } };
 });`),
-    aiCall(),
-    code('Doğrula', `${lib('ai.js')}
-const requests = $('İstekleri hazırla').all();
+    aiCall('Analiz: AI'),
+    code('Analiz: doğrula', `${lib('ai.js')}
+const requests = $('Analiz: istek').all();
 return $input.all().map((item, i) => {
   const req = requests[i].json;
   const reply = parseReply(req.provider, item.json);
@@ -215,32 +154,26 @@ return $input.all().map((item, i) => {
     return { json: { ...result, error: e.message } };
   }
 });`),
-    sql('Kaydet', 'SELECT save_analysis($1::jsonb)', 'JSON.stringify($json)'),
-  ],
-));
+    sql('Analiz: kaydet', 'SELECT save_analysis($1::jsonb)', 'JSON.stringify($json)'),
+];
 
-workflows['wf-05-lead-qualification'] = workflow('lhWf05Qualify001', 'WF-05 Puanlama', single(
-  [schedule('25 * * * *'), manual()],
-  [sql('Puanla', 'SELECT score_leads() AS puanlanan')],
-));
+const score = [sql('Puanlama', 'SELECT score_leads() AS puanlanan')];
 
-workflows['wf-07-message-draft'] = workflow('lhWf07Draft00001', 'WF-07 Mesaj Taslağı', single(
-  [schedule('40 8-18 * * *'), manual()],
-  [
-    sql('Bağlam', 'SELECT ctx_draft() AS ctx'),
-    code('İstekleri hazırla', `${lib('ai.js')}
+const draft = [
+    sql('Taslak: bağlam', 'SELECT ctx_draft() AS ctx'),
+    code('Taslak: istek', `${lib('ai.js')}
 const ctx = $input.first().json.ctx;
 return ctx.companies.map((c) => {
   const prompt = draftPrompt(c, ctx.sender);
   return { json: {
-    ...buildRequest(ctx.ai, prompt.system, prompt.user, prompt.schema),
+    ...buildRequest(ctx.ai, prompt.system, prompt.user, prompt.schema, 800),
     company_id: c.id, provider: ctx.ai.provider, model: ctx.ai.model, sender_name: ctx.sender.name,
     target_role: c.analysis?.target_roles?.[0] ?? 'Şirket sahibi',
   } };
 });`),
-    aiCall(),
-    code('Doğrula', `${lib('ai.js')}
-const requests = $('İstekleri hazırla').all();
+    aiCall('Taslak: AI'),
+    code('Taslak: doğrula', `${lib('ai.js')}
+const requests = $('Taslak: istek').all();
 return $input.all().map((item, i) => {
   const req = requests[i].json;
   const reply = parseReply(req.provider, item.json);
@@ -252,14 +185,39 @@ return $input.all().map((item, i) => {
     return { json: { ...result, error: e.message } };
   }
 });`),
-    sql('Kaydet', 'SELECT save_draft($1::jsonb)', 'JSON.stringify($json)'),
-  ],
-));
+    sql('Taslak: kaydet', 'SELECT save_draft($1::jsonb)', 'JSON.stringify($json)'),
+];
 
-workflows['wf-10-reporting'] = workflow('lhWf10Report0001', 'WF-10 Raporlama', single(
-  [schedule('50 23 * * *'), manual()],
-  [sql('Rapor üret', "SELECT build_report('daily') AS gunluk, build_report('weekly') AS haftalik")],
-));
+const report = [sql('Rapor', "SELECT build_report('daily') AS gunluk, build_report('weekly') AS haftalik")];
+
+const csvForm = node('CSV formu', 'formTrigger', 2.2, {
+    path: 'csv-import',
+    authentication: 'basicAuth',
+    formTitle: 'Firma listesi yükle',
+    formDescription: 'UTF-8 CSV. Sütunlar: company_name, website, city, sector, source_url',
+    formFields: { values: [{ fieldLabel: 'Dosya', fieldType: 'file', acceptFileTypes: '.csv', multipleFiles: false, requiredField: true }] },
+    options: {},
+  }, { credentials: PANEL, webhookId: 'csv-import' });
+const csv = [
+    node('CSV: oku', 'extractFromFile', 1, { operation: 'csv', binaryPropertyName: 'Dosya', options: { headerRow: true } }),
+    code('CSV: satırlar', `const today = new Date().toISOString().slice(0, 10);
+const pick = (row, ...names) => {
+  for (const [key, value] of Object.entries(row)) {
+    if (names.includes(key.replace(/^\\uFEFF/, '').trim().toLowerCase())) return String(value ?? '').trim();
+  }
+  return '';
+};
+const companies = $input.all().map(({ json: row }) => ({
+  company_name: pick(row, 'company_name', 'firma_adi', 'firma'),
+  website: pick(row, 'website', 'web_sitesi'),
+  city: pick(row, 'city', 'sehir', 'il'),
+  sector: pick(row, 'sector', 'sektor'),
+  source_url: pick(row, 'source_url', 'kaynak') || 'csv-import:' + today,
+  source_name: 'csv',
+}));
+return [{ json: { companies } }];`),
+    sql('CSV: kaydet', 'SELECT import_companies($1::jsonb, 5000) AS eklenen', 'JSON.stringify($json.companies)'),
+];
 
 const respond = (name) => node(name, 'respondToWebhook', 1.1, {
   respondWith: 'text',
@@ -269,21 +227,63 @@ const respond = (name) => node(name, 'respondToWebhook', 1.1, {
 const render = (name) => code(name, `${lib('panel.js')}
 return [{ json: { html: renderPanel($input.first().json.payload) } }];`);
 
-workflows['wf-11-panel'] = workflow('lhWf11Panel00001', 'WF-11 Takip Paneli', [
-  {
-    triggers: [node('Panel aç', 'webhook', 2, { httpMethod: 'GET', path: 'panel', authentication: 'basicAuth', responseMode: 'responseNode', options: {} }, { credentials: PANEL, webhookId: 'lh-panel' })],
-    chain: [sql('Panel verisi', 'SELECT panel_open() AS payload'), render('Sayfa'), respond('Yanıtla')],
-  },
-  {
-    // Parolasiz: korumali cerceve parola basligini tasimadigi icin oturum anahtari SQL'de dogrulanir.
-    triggers: [node('Panel işlemi', 'webhook', 2, { httpMethod: 'POST', path: 'panel-action', responseMode: 'responseNode', options: {} }, { webhookId: 'lh-panel-action' })],
-    chain: [sql('İşlemi uygula', 'SELECT panel_post($1::jsonb) AS payload', 'JSON.stringify($json.body ?? {})'), render('Sonuç sayfası'), respond('Sonucu yanıtla')],
-  },
-], { saveDataSuccessExecution: 'none', saveManualExecutions: false });
+const panelOpen = node('Panel: aç', 'webhook', 2, { httpMethod: 'GET', path: 'panel', authentication: 'basicAuth', responseMode: 'responseNode', options: {} }, { credentials: PANEL, webhookId: 'lh-panel' });
+const panelView = [sql('Panel: veri', 'SELECT panel_open() AS payload'), render('Panel: sayfa'), respond('Panel: yanıtla')];
+// Parolasiz: korumali cerceve parola basligini tasimadigi icin oturum anahtari SQL'de dogrulanir.
+const panelSubmit = node('Panel: işlem', 'webhook', 2, { httpMethod: 'POST', path: 'panel-action', responseMode: 'responseNode', options: {} }, { webhookId: 'lh-panel-action' });
+const panelApply = [sql('Panel: uygula', 'SELECT panel_post($1::jsonb) AS payload', 'JSON.stringify($json.body ?? {})'), render('Panel: sonuç'), respond('Panel: sonucu yanıtla')];
+
+const errorTrigger = node('Hata: tetikleyici', 'errorTrigger', 1, {});
+const errorLog = [sql('Hata: yaz', 'SELECT log_error($1, $2, $3, $4)',
+  `String($json.workflow?.name ?? '?'), String($json.execution?.lastNodeExecuted ?? $json.trigger?.error?.node?.name ?? '?'), String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'bilinmeyen hata'), String($json.execution?.id ?? '')`)];
+
+// Tek zamanlama + tek elle calistirma, asamalari yukaridan asagiya sirayla yurutur
+// (executionOrder v1: bir dal bitmeden sonraki baslamaz; bos dal digerlerini durdurmaz).
+const pipeline = [
+  node('Zamanlama', 'scheduleTrigger', 1.2, { rule: { interval: [
+    { field: 'cronExpression', expression: '0 8-18 * * *' },
+    { field: 'cronExpression', expression: '50 23 * * *' },
+  ] } }),
+  node('Elle çalıştır', 'manualTrigger', 1, {}),
+];
+
+const lanes = [
+  ['1. Firma keşfi (OpenStreetMap)', pipeline, discovery],
+  ['2. Web sitesi inceleme', pipeline, enrich],
+  ['3. AI analizi', pipeline, analyze],
+  ['4. Puanlama', pipeline, score],
+  ['5. LinkedIn mesaj taslağı (gönderilmez)', pipeline, draft],
+  ['6. Rapor', pipeline, report],
+  ['CSV yükleme formu', [csvForm], csv],
+  ['Takip paneli: açılış', [panelOpen], panelView],
+  ['Takip paneli: butonlar', [panelSubmit], panelApply],
+  ['Hata kaydı', [errorTrigger], errorLog],
+];
+
+const nodes = [];
+const connections = {};
+const place = (n, position) => {
+  if (!nodes.some((x) => x.name === n.name)) nodes.push({ id: `${WORKFLOW_ID}-${nodes.length}`, position, ...n });
+};
+const connect = (from, to) => {
+  connections[from.name] ??= { main: [[]] };
+  connections[from.name].main[0].push({ node: to.name, type: 'main', index: 0 });
+};
+lanes.forEach(([title, entry, chain], row) => {
+  const y = row * 280;
+  place(node(`Not ${row + 1}`, 'stickyNote', 1, { content: `## ${title}`, width: 420, height: 80 }), [220, y - 130]);
+  entry.forEach((t, i) => place(t, [-80, y + i * 140]));
+  chain.forEach((n, i) => place(n, [220 + i * 220, y]));
+  entry.forEach((t) => connect(t, chain[0]));
+  chain.slice(1).forEach((n, i) => connect(chain[i], n));
+});
+
+const workflow = {
+  id: WORKFLOW_ID, name: 'AI Lead Hunter', active: false, nodes, connections, pinData: {},
+  settings: { executionOrder: 'v1', timezone: 'Europe/Istanbul', errorWorkflow: WORKFLOW_ID },
+};
 
 const out = path.join(here, 'workflows');
 fs.mkdirSync(out, { recursive: true });
-for (const [file, content] of Object.entries(workflows)) {
-  fs.writeFileSync(path.join(out, `${file}.json`), `${JSON.stringify(content, null, 2)}\n`);
-}
-console.log(`${Object.keys(workflows).length} workflow yazildi.`);
+fs.writeFileSync(path.join(out, 'ai-lead-hunter.json'), `${JSON.stringify(workflow, null, 2)}\n`);
+console.log(`Workflow yazildi: ${nodes.length} dugum.`);

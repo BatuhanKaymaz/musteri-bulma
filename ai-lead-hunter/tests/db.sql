@@ -127,5 +127,24 @@ SELECT pg_temp.assert((SELECT analysis_failures = 1 AND NOT EXISTS (SELECT 1 FRO
 SELECT pg_temp.assert((panel_post('{"token":"yanlis","action":"pause"}') -> 'data') = 'null'::jsonb, 'gecersiz oturuma veri donmez');
 SELECT pg_temp.assert(length(panel_open() ->> 'token') = 64, 'oturum anahtari');
 
+-- gunluk analiz limiti
+UPDATE app_settings SET value = 'openai_compatible' WHERE key = 'ai_provider';
+UPDATE app_settings SET value = 'm' WHERE key = 'ai_model';
+UPDATE app_settings SET value = 'true' WHERE key = 'ai_key_set';
+INSERT INTO app_settings(key, value) VALUES ('ai_base_url', 'http://x'), ('analysis_daily_limit', '50') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+SELECT save_enrichment(jsonb_build_object('id', id, 'site_text', 'limit metni')) FROM companies WHERE company_name = 'Face B';
+SELECT pg_temp.assert(jsonb_array_length(ctx_analysis() -> 'companies') >= 1, 'limit altinda analiz verilir');
+UPDATE app_settings SET value = '2' WHERE key = 'analysis_daily_limit';
+SELECT pg_temp.assert(jsonb_array_length(ctx_analysis() -> 'companies') = 0, 'gunluk analiz limiti dolunca durur');
+
+-- reddedilen taslak en fazla iki kez denenir
+UPDATE app_settings SET value = 'false' WHERE key = 'automation_paused';
+UPDATE app_settings SET value = '50' WHERE key = 'draft_daily_limit';
+INSERT INTO app_settings(key, value) VALUES ('minimum_lead_score', '50') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+UPDATE app_settings SET value = 'Deneme' WHERE key IN ('sender_name', 'sender_intro');
+SELECT pg_temp.assert(ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_build_object('company_name', 'Toplu 1')), 'uygun firma taslak sirasinda');
+SELECT save_draft(jsonb_build_object('company_id', id, 'model', 'm', 'error', 'x')) FROM companies, generate_series(1, 2) WHERE company_name = 'Toplu 1';
+SELECT pg_temp.assert(NOT (ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_build_object('company_name', 'Toplu 1'))), 'iki hatadan sonra tekrar denenmez');
+
 ROLLBACK;
 \echo 'TUM VERITABANI TESTLERI GECTI'

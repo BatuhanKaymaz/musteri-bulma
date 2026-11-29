@@ -43,7 +43,7 @@ docker compose up -d --wait n8n
 Assert-Ok 'n8n hazir olma'
 
 $envMap = @{}
-Get-Content .env | Where-Object { $_ -match '^([A-Z0-9_]+)=(.*)$' } | ForEach-Object { $envMap[$Matches[1]] = $Matches[2] }
+Get-Content .env | Where-Object { $_ -cmatch '^([A-Z0-9_]+)=(.*)$' } | ForEach-Object { $envMap[$Matches[1]] = $Matches[2] }
 $port = $envMap['N8N_PORT']; if (-not $port) { $port = '5678' }
 
 Write-Host ''
