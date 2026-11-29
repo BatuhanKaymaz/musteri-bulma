@@ -1,0 +1,89 @@
+{
+  "id": "lhWf10Report0001",
+  "name": "WF-10 Raporlama",
+  "active": false,
+  "nodes": [
+    {
+      "id": "lhWf10Report0001-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Zamanlama",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "50 23 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "lhWf10Report0001-1",
+      "position": [
+        0,
+        120
+      ],
+      "name": "Elle çalıştır",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "lhWf10Report0001-2",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Rapor üret",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT build_report('daily') AS gunluk, build_report('weekly') AS haftalik",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lhCredPostgres01",
+          "name": "LeadHunter DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Zamanlama": {
+      "main": [
+        [
+          {
+            "node": "Rapor üret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elle çalıştır": {
+      "main": [
+        [
+          {
+            "node": "Rapor üret",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul",
+    "errorWorkflow": "lhWf00Error00001"
+  }
+}

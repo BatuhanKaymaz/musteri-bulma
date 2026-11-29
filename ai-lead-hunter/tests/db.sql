@@ -107,5 +107,25 @@ SELECT build_report('daily');
 SELECT pg_temp.assert((SELECT count(*) FROM reports WHERE period_type = 'daily') = 1, 'rapor tekrar calisinca cogalmaz');
 SELECT pg_temp.assert(build_report('weekly') ? 'toplanti', 'haftalik rapor');
 
+-- workflow fonksiyonlari
+UPDATE app_settings SET value = 'false' WHERE key = 'automation_paused';
+INSERT INTO app_settings(key, value) VALUES ('ai_provider', ''), ('ai_model', ''), ('ai_key_set', 'false'), ('discovery_cities', 'Bursa,Konya'), ('sender_name', ''), ('sender_intro', '')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+SELECT pg_temp.assert(jsonb_array_length(ctx_analysis() -> 'companies') = 0, 'AI ayarsizken analiz yapilmaz');
+SELECT pg_temp.assert(jsonb_array_length(ctx_draft() -> 'companies') = 0, 'AI ayarsizken taslak yapilmaz');
+SELECT pg_temp.assert((SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-04') = 1, 'eksik ayar loglanir');
+SELECT ctx_analysis();
+SELECT pg_temp.assert((SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-04') = 1, 'ayni hata tekrar yazilmaz');
+SELECT pg_temp.assert(import_companies('[{"company_name":"Toplu 1","source_name":"t","source_url":"u"},{"company_name":"Toplu 2","source_name":"t","source_url":"u"},{"company_name":"Toplu 3","source_name":"t","source_url":"u"}]', 2) = 2, 'toplu ekleme limiti');
+SELECT pg_temp.assert(clamp_score('{"a":99}', 'a', 25) = 25 AND clamp_score('{"a":-3}', 'a', 25) = 0 AND clamp_score('{"a":"x"}', 'a', 25) = 0, 'alt puan siniri');
+SELECT save_enrichment(jsonb_build_object('id', id, 'site_text', 'deneme metni')) FROM companies WHERE company_name = 'Toplu 1';
+SELECT save_analysis(jsonb_build_object('company_id', id, 'model', 'm', 'analysis', '{"sector":"Üretim","confidence":0.8,"possible_needs":[],"recommended_services":[],"scores":{"automation":25,"ai_chatbot":20,"software_integration":15,"sme_fit":10,"reliability":10}}'::jsonb)) FROM companies WHERE company_name = 'Toplu 1';
+SELECT pg_temp.assert(score_leads() = 1, 'puanlanacak kayit');
+SELECT pg_temp.assert((SELECT lead_score FROM lead_analysis a JOIN companies c ON c.id = a.company_id WHERE c.company_name = 'Toplu 1') = 80, 'puan toplami');
+SELECT save_analysis(jsonb_build_object('company_id', id, 'model', 'm', 'error', 'gecersiz JSON')) FROM companies WHERE company_name = 'Toplu 2';
+SELECT pg_temp.assert((SELECT analysis_failures = 1 AND NOT EXISTS (SELECT 1 FROM lead_analysis a WHERE a.company_id = c.id) FROM companies c WHERE company_name = 'Toplu 2'), 'basarisiz analiz kismi kayit birakmaz');
+SELECT pg_temp.assert((panel_post('{"token":"yanlis","action":"pause"}') -> 'data') = 'null'::jsonb, 'gecersiz oturuma veri donmez');
+SELECT pg_temp.assert(length(panel_open() ->> 'token') = 64, 'oturum anahtari');
+
 ROLLBACK;
 \echo 'TUM VERITABANI TESTLERI GECTI'

@@ -32,6 +32,7 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD tanimli degil}
       N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?N8N_DB_PASSWORD tanimli degil}
       AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_API_KEY: ${AI_API_KEY:-}
       AI_MODEL: ${AI_MODEL:-}
       AI_BASE_URL: ${AI_BASE_URL:-}
       SENDER_NAME: ${SENDER_NAME:-}
@@ -41,6 +42,7 @@ services:
       DAILY_DRAFT_LIMIT: ${DAILY_DRAFT_LIMIT:-10}
       MINIMUM_LEAD_SCORE: ${MINIMUM_LEAD_SCORE:-70}
       OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5678}
     volumes:
       - ./database:/database:ro
     entrypoint: ["sh", "/database/migrate.sh"]
@@ -66,7 +68,7 @@ services:
       N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?N8N_ENCRYPTION_KEY tanimli degil}
       N8N_HOST: localhost
       N8N_PROTOCOL: http
-      WEBHOOK_URL: http://localhost:${N8N_PORT:-5678}/
+      N8N_WEBHOOK_URL: ${PUBLIC_URL:-http://localhost:5678}/
       GENERIC_TIMEZONE: Europe/Istanbul
       TZ: Europe/Istanbul
       N8N_DIAGNOSTICS_ENABLED: "false"

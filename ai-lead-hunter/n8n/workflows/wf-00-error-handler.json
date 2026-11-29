@@ -1,0 +1,59 @@
+{
+  "id": "lhWf00Error00001",
+  "name": "WF-00 Hata Kaydı",
+  "active": false,
+  "nodes": [
+    {
+      "id": "lhWf00Error00001-0",
+      "position": [
+        0,
+        0
+      ],
+      "name": "Hata tetikleyici",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "parameters": {}
+    },
+    {
+      "id": "lhWf00Error00001-1",
+      "position": [
+        220,
+        0
+      ],
+      "name": "Hatayı yaz",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT log_error($1, $2, $3, $4)",
+        "options": {
+          "queryReplacement": "={{ [ String($json.workflow?.name ?? '?'), String($json.execution?.lastNodeExecuted ?? $json.trigger?.error?.node?.name ?? '?'), String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'bilinmeyen hata'), String($json.execution?.id ?? '') ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lhCredPostgres01",
+          "name": "LeadHunter DB"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Hata tetikleyici": {
+      "main": [
+        [
+          {
+            "node": "Hatayı yaz",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Istanbul"
+  }
+}

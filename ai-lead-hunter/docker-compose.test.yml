@@ -1,0 +1,18 @@
+# YALNIZCA TEST. Sahte web siteleri, sahte Overpass ve sahte AI. Uretimde kullanmayin.
+services:
+  mock:
+    image: node:22-alpine
+    command: ["node", "/mock/server.mjs"]
+    volumes:
+      - ./tests/mock:/mock:ro
+    networks:
+      backend:
+        # ic-ag.test bilerek SSRF izin listesinde yoktur.
+        aliases: [mock.test, testmakine.test, testlojistik.test, ic-ag.test]
+
+  n8n:
+    environment:
+      N8N_SSRF_ALLOWED_HOSTNAMES: mock.test,testmakine.test,testlojistik.test
+    depends_on:
+      mock:
+        condition: service_started

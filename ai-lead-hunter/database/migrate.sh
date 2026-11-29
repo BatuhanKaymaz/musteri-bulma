@@ -49,5 +49,7 @@ set_setting discovery_daily_limit "$DAILY_COMPANY_DISCOVERY_LIMIT"
 set_setting draft_daily_limit "$DAILY_DRAFT_LIMIT"
 set_setting minimum_lead_score "$MINIMUM_LEAD_SCORE"
 set_setting overpass_url "$OVERPASS_URL"
+set_setting public_url "$PUBLIC_URL"
+case "${AI_API_KEY:-}" in ""|CHANGE_ME*) set_setting ai_key_set false ;; *) set_setting ai_key_set true ;; esac
 
 echo "migrate: tamam"
