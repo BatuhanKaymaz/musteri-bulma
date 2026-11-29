@@ -42,25 +42,39 @@ const aiCall = (name) => node(name, 'httpRequest', 4.2, {
   options: { timeout: 180000, batching: { batch: { batchSize: 1, batchInterval: 2000 } } },
 }, { credentials: AI, onError: 'continueRegularOutput', retryOnFail: true, maxTries: 3, waitBetweenTries: 5000 });
 
+const mapQuery = (name, url, query) => node(name, 'httpRequest', 4.2, {
+  method: 'POST',
+  url,
+  sendHeaders: true,
+  headerParameters: { parameters: [{ name: 'User-Agent', value: USER_AGENT }] },
+  sendBody: true,
+  contentType: 'form-urlencoded',
+  bodyParameters: { parameters: [{ name: 'data', value: query }] },
+  options: { timeout: 180000 },
+}, { onError: 'continueRegularOutput' });
+
 // Seritler: her biri bir not + sirali dugumler.
 const discovery = [
     sql('Keşif: bağlam', 'SELECT ctx_discovery() AS ctx'),
     code('Keşif: sorgu', `${lib('osm.js')}
 const ctx = $input.first().json.ctx;
-return ctx.cities.map((city) => ({ json: { url: ctx.overpass_url, query: buildOverpassQuery(city), city } }));`),
+// OVERPASS_URL: "ana,yedek". Yedek yoksa ayni sunucu bir kez daha denenir.
+const [url, backup = url] = String(ctx.overpass_url || '').split(',').map((s) => s.trim()).filter(Boolean);
+return ctx.cities.map((city) => ({ json: { url, backup, query: buildOverpassQuery(city), city } }));`),
     // Dongu: bir ilin sorgusu bitmeden sonraki baslamaz (ucretsiz sunucu ust uste istegi reddeder).
     // HTTP dugumunun "batching" ayari istekleri bekletmeden araliklarla baslattigi icin yetmez.
     node('Keşif: sırayla', 'splitInBatches', 3, { batchSize: 1, options: {} }),
-    node('Keşif: OpenStreetMap', 'httpRequest', 4.2, {
-      method: 'POST',
-      url: '={{ $json.url }}',
-      sendHeaders: true,
-      headerParameters: { parameters: [{ name: 'User-Agent', value: USER_AGENT }] },
-      sendBody: true,
-      contentType: 'form-urlencoded',
-      bodyParameters: { parameters: [{ name: 'data', value: '={{ $json.query }}' }] },
-      options: { timeout: 180000 },
-    }, { onError: 'continueRegularOutput' }),
+    mapQuery('Keşif: OpenStreetMap', '={{ $json.url }}', '={{ $json.query }}'),
+    // Ucretsiz sunucular zaman zaman dolu olur (502/504): yanit yoksa yedek sunucu denenir.
+    node('Keşif: yanıt var mı', 'if', 2.2, {
+      conditions: {
+        options: { caseSensitive: true, typeValidation: 'strict', version: 2 },
+        combinator: 'and',
+        conditions: [{ id: 'lh-osm-ok', leftValue: '={{ ($json.elements || []).length > 0 }}', rightValue: '', operator: { type: 'boolean', operation: 'true', singleValue: true } }],
+      },
+      options: {},
+    }),
+    mapQuery('Keşif: yedek sunucu', "={{ $('Keşif: sırayla').first().json.backup }}", "={{ $('Keşif: sırayla').first().json.query }}"),
     code('Keşif: dönüştür', `${lib('osm.js')}
 const { city } = $('Keşif: sırayla').first().json;
 let companies = [];
@@ -288,6 +302,7 @@ lanes.forEach(([title, entry, chain], row) => {
 const link = (name) => ({ node: name, type: 'main', index: 0 });
 connections['Keşif: sırayla'] = { main: [[link('Keşif: özet')], [link('Keşif: OpenStreetMap')]] };
 connections['Keşif: bekle'] = { main: [[link('Keşif: sırayla')]] };
+connections['Keşif: yanıt var mı'] = { main: [[link('Keşif: dönüştür')], [link('Keşif: yedek sunucu')]] };
 
 const workflow = {
   id: WORKFLOW_ID, name: 'AI Lead Hunter', active: false, nodes, connections, pinData: {},

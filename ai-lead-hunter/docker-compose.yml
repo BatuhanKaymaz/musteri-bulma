@@ -42,7 +42,7 @@ services:
       DAILY_DRAFT_LIMIT: ${DAILY_DRAFT_LIMIT:-5}
       DAILY_ANALYSIS_LIMIT: ${DAILY_ANALYSIS_LIMIT:-10}
       MINIMUM_LEAD_SCORE: ${MINIMUM_LEAD_SCORE:-50}
-      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter,https://maps.mail.ru/osm/tools/overpass/api/interpreter}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:5678}
     volumes:
       - ./database:/database:ro

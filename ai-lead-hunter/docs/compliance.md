@@ -36,6 +36,7 @@ Elle girilen karar verici adı ve profil bağlantısı kişisel veridir. Şahıs
 
 - OpenStreetMap: ODbL. Panelde atıf gösterilir. Veritabanını başkalarına dağıtırsanız lisans şartlarını inceleyin.
 - Overpass API ortak ve ücretsiz bir hizmettir; sorgu sıklığını artırmayın.
+- Ana sunucu yanıt vermezse sorgu, Mail.ru/VK (Rusya) tarafından işletilen yedek sunucuya gider. Gönderilen: yalnızca il adını içeren harita sorgusu ve IP adresiniz. İstemiyorsanız `.env` içinde `OVERPASS_URL=https://overpass-api.de/api/interpreter` yazın.
 - Firma siteleri: firma başına en fazla 4 sayfa bir kez okunur. `robots.txt` kontrol edilmez.
 - CSV: yalnızca hukuka uygun elde ettiğiniz listeleri yükleyin ve `source_url` sütununu doldurun.
 

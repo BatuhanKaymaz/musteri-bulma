@@ -87,6 +87,11 @@ try {
   run(MAIN);
   check('il bazinda kayit: biri hata verse de digeri islenir', query("SELECT string_agg(city || '=' || (succeeded_at IS NOT NULL), ',' ORDER BY city) FROM city_scans"), 'Bursa=true,Konya=false');
   check('il bazinda kayit: ozet yalnizca basarisiz ili yazar', query("SELECT count(*) FROM workflow_errors WHERE message LIKE '1 il sorgulanamadi%Konya%' AND message NOT LIKE '%Bursa%'"), '1');
+  // Ana sunucu hata verirse yedek sunucudan alinir.
+  query('DELETE FROM city_scans');
+  query("UPDATE app_settings SET value = 'http://mock.test/api/konya-hata,http://mock.test/api/interpreter' WHERE key = 'overpass_url'");
+  run(MAIN);
+  check('yedek sunucu: ana sunucu hata verince il yine alinir', query("SELECT string_agg(city || '=' || (succeeded_at IS NOT NULL), ',' ORDER BY city) FROM city_scans"), 'Bursa=true,Konya=true');
   query("UPDATE app_settings SET value = 'http://mock.test/api/interpreter' WHERE key = 'overpass_url'");
 
   // WF-11
