@@ -59,7 +59,8 @@ http.createServer((req, res) => {
     const host = String(req.headers.host).split(':')[0].replace(/^www\./, '');
     const send = (status, type, content) => { res.writeHead(status, { 'content-type': type }); res.end(content); };
     console.log(req.method, host, req.url);
-    if (host === 'mock.test' && req.url === '/api/interpreter') {
+    if (host === 'mock.test' && req.url === '/api/konya-hata' && /Konya/.test(decodeURIComponent(body))) return send(500, 'text/plain', 'hata');
+    if (host === 'mock.test' && (req.url === '/api/interpreter' || req.url === '/api/konya-hata')) {
       // Gercek sunucu gibi: ust uste gelen sorgu reddedilir.
       if (overpassBusy) return send(429, 'text/plain', 'Too Many Requests');
       overpassBusy = true;

@@ -81,6 +81,14 @@ try {
   check('kesif hatasi sonraki asamalari durdurmaz ve loglanir', query("SELECT enrichment_status || ':' || (SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-01') FROM companies WHERE domain = 'testlojistik.test'"), 'enriched:1');
   query("UPDATE app_settings SET value = 'http://mock.test/api/interpreter' WHERE key = 'overpass_url'");
 
+  // Bir il hata verince digerinin sonucu kaydedilir ve yalnizca basarisiz il loglanir.
+  query('DELETE FROM city_scans');
+  query("UPDATE app_settings SET value = 'http://mock.test/api/konya-hata' WHERE key = 'overpass_url'");
+  run(MAIN);
+  check('il bazinda kayit: biri hata verse de digeri islenir', query("SELECT string_agg(city || '=' || (succeeded_at IS NOT NULL), ',' ORDER BY city) FROM city_scans"), 'Bursa=true,Konya=false');
+  check('il bazinda kayit: ozet yalnizca basarisiz ili yazar', query("SELECT count(*) FROM workflow_errors WHERE message LIKE '1 il sorgulanamadi%Konya%' AND message NOT LIKE '%Bursa%'"), '1');
+  query("UPDATE app_settings SET value = 'http://mock.test/api/interpreter' WHERE key = 'overpass_url'");
+
   // WF-11
   check('panel: parolasiz 401', (await fetch(`${URL_BASE}/webhook/panel`)).status, 401);
   const res = await fetch(`${URL_BASE}/webhook/panel`, { headers: { authorization: AUTH } });

@@ -55,7 +55,7 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 
 > **Ücretsiz LinkedIn hesabında notlu bağlantı isteği ayda yaklaşık 5 tanedir.** Hakkınız bitince isteği notsuz gönderin; sabit mesaj yine kullanılabilir.
 
-**İl taraması:** her aramada henüz taranmamış bütün iller (81) tek tek sorgulanır; bir il günde bir kez başarıyla taranır. Ücretsiz OpenStreetMap sunucusu sık sık dolu olur; hata veren iller en erken 90 dakika sonraki çalışmada yeniden denenir. Her ilden en fazla `DISCOVERY_PER_CITY_LIMIT` (3) yeni firma eklenir. Tam tarama dakikalar sürer; diğer aşamalar ondan sonra çalışır. Site inceleme (çalışma başına 10 firma) ve AI analizi (günde 10) illere dağıtılır, bu yüzden bütün illerin analiz edilmesi günler alır.
+**İl taraması:** her aramada henüz taranmamış bütün iller (81) tek tek sorgulanır; bir il günde bir kez başarıyla taranır. Ücretsiz OpenStreetMap sunucusu sık sık dolu olur; hata veren iller en erken 90 dakika sonraki çalışmada yeniden denenir. Her ilden en fazla `DISCOVERY_PER_CITY_LIMIT` (3) yeni firma eklenir. Her il alındığı anda kaydedilir. Tam tarama uzun sürer (sunucu doluyken yapılan denemede 31 dakika); diğer aşamalar tarama bitince çalışır. Site inceleme (çalışma başına 10 firma) ve AI analizi (günde 10) illere dağıtılır, bu yüzden bütün illerin analiz edilmesi günler alır.
 
 ## Workflow ve çalışma saatleri
 
@@ -107,7 +107,7 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 | Alan | Durum |
 |---|---|
 | Birim testleri (29) ve veritabanı kuralları | Geçti |
-| Uçtan uca, sahte site/AI ile (38 kontrol) | Geçti |
+| Uçtan uca, sahte site/AI ile (40 kontrol) | Geçti |
 | Gerçek `gpt-4o-mini`: bağlantı notu, 5 hayali firma, 2 tur | 10/10 not 200 karakter sınırında, imzasız |
 | **81 ilin gerçek OpenStreetMap sunucusunda taranması** | **Başarılamadı** (29 Kasım 2026: sunucu dolu, ardından erişilemedi) |
 | Gerçek tek il sorgusu ve gerçek site okuma (küçük örnek, önceki sürüm) | Çalıştı |

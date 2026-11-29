@@ -161,6 +161,10 @@ SELECT save_discovery(jsonb_build_object('results', jsonb_build_array(
   jsonb_build_object('city', 'Aydın', 'error', '', 'companies', (SELECT jsonb_agg(jsonb_build_object('company_name', 'Ay ' || g, 'city', 'Aydın', 'source_url', 'x', 'source_name', 'openstreetmap')) FROM generate_series(1, 4) g)),
   jsonb_build_object('city', 'Batman', 'error', 'zaman asimi', 'companies', '[]'::jsonb))));
 SELECT pg_temp.assert((SELECT count(*) FROM companies WHERE city = 'Aydın' AND company_name LIKE 'Ay %') = 2, 'il basina limit');
+SELECT pg_temp.assert(finish_discovery() = 1, 'tarama ozeti basarisiz ili sayar');
+UPDATE city_scans SET attempted_at = now() - interval '80 minutes';
+SELECT save_discovery('{"results":[]}');
+SELECT pg_temp.assert((SELECT attempted_at > now() - interval '1 minute' FROM city_scans WHERE city = 'Batman'), 'suren taramanin kilidi tazelenir');
 SELECT pg_temp.assert(EXISTS (SELECT 1 FROM workflow_errors WHERE workflow_name = 'WF-01' AND message LIKE '%Batman%'), 'basarisiz il loglanir');
 UPDATE city_scans SET attempted_at = now() - interval '2 hours';
 SELECT pg_temp.assert(ctx_discovery() -> 'cities' = '["Batman"]'::jsonb, 'yalnizca basarisiz il yeniden denenir');

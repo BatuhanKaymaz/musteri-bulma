@@ -144,32 +144,17 @@
         1100,
         0
       ],
-      "name": "Keşif: bekle",
-      "type": "n8n-nodes-base.wait",
-      "typeVersion": 1.1,
+      "name": "Keşif: dönüştür",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
       "parameters": {
-        "amount": 2,
-        "unit": "seconds"
-      },
-      "webhookId": "lh-discovery-wait"
+        "jsCode": "// OpenStreetMap (Overpass) sorgusu ve sonuc donusumu.\n// Veri (c) OpenStreetMap katkicilari, ODbL lisansi.\n\nconst SKIP_OFFICES = ['government', 'diplomatic', 'political_party', 'ngo', 'religion', 'association', 'foundation', 'union', 'quango', 'water_utility', 'energy_supplier',\n  // yazilim firmalari rakiptir\n  'it'];\n\nfunction buildOverpassQuery(city) {\n  const name = String(city || '').replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû \\-]/g, '').trim();\n  if (!name) throw new Error('Gecersiz il adi: ' + city);\n  const filters = [];\n  for (const kind of ['[\"office\"]', '[\"craft\"]', '[\"industrial\"]', '[\"man_made\"=\"works\"]',\n    '[\"shop\"~\"^(wholesale|trade|car|car_repair|car_parts|furniture|hardware|doityourself)$\"]',\n    '[\"amenity\"~\"^(clinic|dentist|veterinary|driving_school)$\"]', '[\"tourism\"~\"^(hotel|travel_agency)$\"]']) {\n    for (const site of ['[\"website\"]', '[\"contact:website\"]']) {\n      filters.push(`  nwr${kind}${site}(area.il);`);\n    }\n  }\n  return [\n    '[out:json][timeout:60];',\n    `area[\"boundary\"=\"administrative\"][\"admin_level\"=\"4\"][\"name\"=\"${name}\"]->.il;`,\n    '(',\n    ...filters,\n    ');',\n    'out tags 2000;',\n  ].join('\\n');\n}\n\nfunction parseOverpass(response, city) {\n  if (!response || !Array.isArray(response.elements) || (response.elements.length === 0 && response.remark)) {\n    throw new Error('Overpass yaniti gecersiz: ' + String((response && response.remark) || 'elements yok').slice(0, 300));\n  }\n  const out = [];\n  for (const el of response.elements) {\n    const t = el.tags || {};\n    const website = String(t.website || t['contact:website'] || '').split(';')[0].trim();\n    if (!t.name || !website || SKIP_OFFICES.includes(t.office)) continue;\n    out.push({\n      company_name: t.name,\n      website,\n      city,\n      sector: t.office || t.craft || t.industrial || t.shop || t.amenity || t.tourism || t.man_made || '',\n      source_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,\n      source_name: 'openstreetmap',\n    });\n  }\n  return out;\n}\n\nconst { city } = $('Keşif: sırayla').first().json;\nlet companies = [];\nlet error = '';\ntry {\n  // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.\n  companies = parseOverpass($input.first().json, city).slice(0, 200);\n} catch (e) {\n  error = e.message;\n}\nreturn [{ json: { results: [{ city, companies, error }] } }];"
+      }
     },
     {
       "id": "lhMain0000000001-8",
       "position": [
         1320,
-        0
-      ],
-      "name": "Keşif: dönüştür",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "parameters": {
-        "jsCode": "// OpenStreetMap (Overpass) sorgusu ve sonuc donusumu.\n// Veri (c) OpenStreetMap katkicilari, ODbL lisansi.\n\nconst SKIP_OFFICES = ['government', 'diplomatic', 'political_party', 'ngo', 'religion', 'association', 'foundation', 'union', 'quango', 'water_utility', 'energy_supplier',\n  // yazilim firmalari rakiptir\n  'it'];\n\nfunction buildOverpassQuery(city) {\n  const name = String(city || '').replace(/[^A-Za-zÇĞİÖŞÜçğıöşüÂâÎîÛû \\-]/g, '').trim();\n  if (!name) throw new Error('Gecersiz il adi: ' + city);\n  const filters = [];\n  for (const kind of ['[\"office\"]', '[\"craft\"]', '[\"industrial\"]', '[\"man_made\"=\"works\"]',\n    '[\"shop\"~\"^(wholesale|trade|car|car_repair|car_parts|furniture|hardware|doityourself)$\"]',\n    '[\"amenity\"~\"^(clinic|dentist|veterinary|driving_school)$\"]', '[\"tourism\"~\"^(hotel|travel_agency)$\"]']) {\n    for (const site of ['[\"website\"]', '[\"contact:website\"]']) {\n      filters.push(`  nwr${kind}${site}(area.il);`);\n    }\n  }\n  return [\n    '[out:json][timeout:60];',\n    `area[\"boundary\"=\"administrative\"][\"admin_level\"=\"4\"][\"name\"=\"${name}\"]->.il;`,\n    '(',\n    ...filters,\n    ');',\n    'out tags 2000;',\n  ].join('\\n');\n}\n\nfunction parseOverpass(response, city) {\n  if (!response || !Array.isArray(response.elements) || (response.elements.length === 0 && response.remark)) {\n    throw new Error('Overpass yaniti gecersiz: ' + String((response && response.remark) || 'elements yok').slice(0, 300));\n  }\n  const out = [];\n  for (const el of response.elements) {\n    const t = el.tags || {};\n    const website = String(t.website || t['contact:website'] || '').split(';')[0].trim();\n    if (!t.name || !website || SKIP_OFFICES.includes(t.office)) continue;\n    out.push({\n      company_name: t.name,\n      website,\n      city,\n      sector: t.office || t.craft || t.industrial || t.shop || t.amenity || t.tourism || t.man_made || '',\n      source_url: `https://www.openstreetmap.org/${el.type}/${el.id}`,\n      source_name: 'openstreetmap',\n    });\n  }\n  return out;\n}\n\nconst requests = $('Keşif: sorgu').all();\nconst results = $input.all().map((item, i) => {\n  const { city } = requests[i].json;\n  try {\n    // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.\n    return { city, companies: parseOverpass(item.json, city).slice(0, 200), error: '' };\n  } catch (e) {\n    return { city, companies: [], error: e.message };\n  }\n});\nreturn [{ json: { results } }];"
-      }
-    },
-    {
-      "id": "lhMain0000000001-9",
-      "position": [
-        1540,
         0
       ],
       "name": "Keşif: kaydet",
@@ -190,7 +175,44 @@
       }
     },
     {
+      "id": "lhMain0000000001-9",
+      "position": [
+        1540,
+        0
+      ],
+      "name": "Keşif: bekle",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "webhookId": "lh-discovery-wait"
+    },
+    {
       "id": "lhMain0000000001-10",
+      "position": [
+        1760,
+        0
+      ],
+      "name": "Keşif: özet",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT finish_discovery() AS basarisiz",
+        "options": {}
+      },
+      "credentials": {
+        "postgres": {
+          "id": "lhCredPostgres01",
+          "name": "LeadHunter DB"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "lhMain0000000001-11",
       "position": [
         220,
         150
@@ -205,7 +227,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-11",
+      "id": "lhMain0000000001-12",
       "position": [
         220,
         280
@@ -226,7 +248,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-12",
+      "id": "lhMain0000000001-13",
       "position": [
         440,
         280
@@ -239,7 +261,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-13",
+      "id": "lhMain0000000001-14",
       "position": [
         660,
         280
@@ -273,7 +295,7 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "lhMain0000000001-14",
+      "id": "lhMain0000000001-15",
       "position": [
         880,
         280
@@ -286,7 +308,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-15",
+      "id": "lhMain0000000001-16",
       "position": [
         1100,
         280
@@ -320,7 +342,7 @@
       "onError": "continueRegularOutput"
     },
     {
-      "id": "lhMain0000000001-16",
+      "id": "lhMain0000000001-17",
       "position": [
         1320,
         280
@@ -333,7 +355,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-17",
+      "id": "lhMain0000000001-18",
       "position": [
         1540,
         280
@@ -356,7 +378,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-18",
+      "id": "lhMain0000000001-19",
       "position": [
         220,
         430
@@ -371,7 +393,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-19",
+      "id": "lhMain0000000001-20",
       "position": [
         220,
         560
@@ -392,7 +414,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-20",
+      "id": "lhMain0000000001-21",
       "position": [
         440,
         560
@@ -405,7 +427,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-21",
+      "id": "lhMain0000000001-22",
       "position": [
         660,
         560
@@ -452,7 +474,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "lhMain0000000001-22",
+      "id": "lhMain0000000001-23",
       "position": [
         880,
         560
@@ -465,7 +487,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-23",
+      "id": "lhMain0000000001-24",
       "position": [
         1100,
         560
@@ -488,7 +510,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-24",
+      "id": "lhMain0000000001-25",
       "position": [
         220,
         710
@@ -503,7 +525,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-25",
+      "id": "lhMain0000000001-26",
       "position": [
         220,
         840
@@ -524,7 +546,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-26",
+      "id": "lhMain0000000001-27",
       "position": [
         220,
         990
@@ -539,7 +561,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-27",
+      "id": "lhMain0000000001-28",
       "position": [
         220,
         1120
@@ -560,7 +582,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-28",
+      "id": "lhMain0000000001-29",
       "position": [
         440,
         1120
@@ -573,7 +595,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-29",
+      "id": "lhMain0000000001-30",
       "position": [
         660,
         1120
@@ -620,7 +642,7 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "lhMain0000000001-30",
+      "id": "lhMain0000000001-31",
       "position": [
         880,
         1120
@@ -633,7 +655,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-31",
+      "id": "lhMain0000000001-32",
       "position": [
         1100,
         1120
@@ -656,7 +678,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-32",
+      "id": "lhMain0000000001-33",
       "position": [
         220,
         1270
@@ -671,7 +693,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-33",
+      "id": "lhMain0000000001-34",
       "position": [
         220,
         1400
@@ -692,7 +714,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-34",
+      "id": "lhMain0000000001-35",
       "position": [
         220,
         1550
@@ -707,7 +729,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-35",
+      "id": "lhMain0000000001-36",
       "position": [
         -80,
         1680
@@ -742,7 +764,7 @@
       "webhookId": "csv-import"
     },
     {
-      "id": "lhMain0000000001-36",
+      "id": "lhMain0000000001-37",
       "position": [
         220,
         1680
@@ -759,7 +781,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-37",
+      "id": "lhMain0000000001-38",
       "position": [
         440,
         1680
@@ -772,7 +794,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-38",
+      "id": "lhMain0000000001-39",
       "position": [
         660,
         1680
@@ -795,7 +817,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-39",
+      "id": "lhMain0000000001-40",
       "position": [
         220,
         1830
@@ -810,7 +832,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-40",
+      "id": "lhMain0000000001-41",
       "position": [
         -80,
         1960
@@ -834,7 +856,7 @@
       "webhookId": "lh-panel"
     },
     {
-      "id": "lhMain0000000001-41",
+      "id": "lhMain0000000001-42",
       "position": [
         220,
         1960
@@ -855,7 +877,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-42",
+      "id": "lhMain0000000001-43",
       "position": [
         440,
         1960
@@ -868,7 +890,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-43",
+      "id": "lhMain0000000001-44",
       "position": [
         660,
         1960
@@ -896,7 +918,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-44",
+      "id": "lhMain0000000001-45",
       "position": [
         220,
         2110
@@ -911,7 +933,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-45",
+      "id": "lhMain0000000001-46",
       "position": [
         -80,
         2240
@@ -928,7 +950,7 @@
       "webhookId": "lh-panel-action"
     },
     {
-      "id": "lhMain0000000001-46",
+      "id": "lhMain0000000001-47",
       "position": [
         220,
         2240
@@ -951,7 +973,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-47",
+      "id": "lhMain0000000001-48",
       "position": [
         440,
         2240
@@ -964,7 +986,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-48",
+      "id": "lhMain0000000001-49",
       "position": [
         660,
         2240
@@ -992,7 +1014,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-49",
+      "id": "lhMain0000000001-50",
       "position": [
         220,
         2390
@@ -1007,7 +1029,7 @@
       }
     },
     {
-      "id": "lhMain0000000001-50",
+      "id": "lhMain0000000001-51",
       "position": [
         -80,
         2520
@@ -1018,7 +1040,7 @@
       "parameters": {}
     },
     {
-      "id": "lhMain0000000001-51",
+      "id": "lhMain0000000001-52",
       "position": [
         220,
         2520
@@ -1140,7 +1162,7 @@
       "main": [
         [
           {
-            "node": "Keşif: dönüştür",
+            "node": "Keşif: özet",
             "type": "main",
             "index": 0
           }
@@ -1158,6 +1180,28 @@
       "main": [
         [
           {
+            "node": "Keşif: dönüştür",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keşif: dönüştür": {
+      "main": [
+        [
+          {
+            "node": "Keşif: kaydet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keşif: kaydet": {
+      "main": [
+        [
+          {
             "node": "Keşif: bekle",
             "type": "main",
             "index": 0
@@ -1170,17 +1214,6 @@
         [
           {
             "node": "Keşif: sırayla",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Keşif: dönüştür": {
-      "main": [
-        [
-          {
-            "node": "Keşif: kaydet",
             "type": "main",
             "index": 0
           }

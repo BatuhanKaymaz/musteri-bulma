@@ -61,20 +61,21 @@ return ctx.cities.map((city) => ({ json: { url: ctx.overpass_url, query: buildOv
       bodyParameters: { parameters: [{ name: 'data', value: '={{ $json.query }}' }] },
       options: { timeout: 90000 },
     }, { onError: 'continueRegularOutput' }),
-    node('Keşif: bekle', 'wait', 1.1, { amount: 2, unit: 'seconds' }, { webhookId: 'lh-discovery-wait' }),
     code('Keşif: dönüştür', `${lib('osm.js')}
-const requests = $('Keşif: sorgu').all();
-const results = $input.all().map((item, i) => {
-  const { city } = requests[i].json;
-  try {
-    // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.
-    return { city, companies: parseOverpass(item.json, city).slice(0, 200), error: '' };
-  } catch (e) {
-    return { city, companies: [], error: e.message };
-  }
-});
-return [{ json: { results } }];`),
+const { city } = $('Keşif: sırayla').first().json;
+let companies = [];
+let error = '';
+try {
+  // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.
+  companies = parseOverpass($input.first().json, city).slice(0, 200);
+} catch (e) {
+  error = e.message;
+}
+return [{ json: { results: [{ city, companies, error }] } }];`),
+    // Her il hemen kaydedilir: tarama yarida kesilirse yapilan kaybolmaz.
     sql('Keşif: kaydet', 'SELECT save_discovery($1::jsonb) AS eklenen', 'JSON.stringify($json)'),
+    node('Keşif: bekle', 'wait', 1.1, { amount: 2, unit: 'seconds' }, { webhookId: 'lh-discovery-wait' }),
+    { ...sql('Keşif: özet', 'SELECT finish_discovery() AS basarisiz'), executeOnce: true },
 ];
 
 const enrich = [
@@ -285,7 +286,7 @@ lanes.forEach(([title, entry, chain], row) => {
 
 // Kesif dongusu dogrusal degil: cikis 0 = bitti, cikis 1 = siradaki il.
 const link = (name) => ({ node: name, type: 'main', index: 0 });
-connections['Keşif: sırayla'] = { main: [[link('Keşif: dönüştür')], [link('Keşif: OpenStreetMap')]] };
+connections['Keşif: sırayla'] = { main: [[link('Keşif: özet')], [link('Keşif: OpenStreetMap')]] };
 connections['Keşif: bekle'] = { main: [[link('Keşif: sırayla')]] };
 
 const workflow = {
