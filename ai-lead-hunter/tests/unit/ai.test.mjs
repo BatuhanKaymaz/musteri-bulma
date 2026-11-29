@@ -117,3 +117,11 @@ test('taslak: 200 karakter siniri, bos reddi', () => {
   assert.throws(() => ai.validateDraft({ ...d, message: 'a'.repeat(201) }), /200/);
   assert.throws(() => ai.validateDraft({ message: '' }));
 });
+
+test('taslak: imza kapanisi kesilir, yer tutuculu not reddedilir', () => {
+  const body = 'Merhaba, siparişlerin telefonla alındığını gördüm. Bağlantı kurmak isterim.';
+  const signed = body + '  \nSaygılarımla,\n[Adınız]\n[LinkedIn Profil Linkiniz]';
+  assert.equal(ai.validateDraft({ message: signed }).draft_text, body);
+  assert.equal(ai.validateDraft({ message: body + '\n\nİyi çalışmalar,\nAd Soyad' }).draft_text, body);
+  assert.throws(() => ai.validateDraft({ message: 'Merhaba [Ad], tanışalım.' }), /yer tutucu/);
+});

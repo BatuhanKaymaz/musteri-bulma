@@ -32,7 +32,7 @@ Alınan kararlar:
 - **Tek workflow:** Bölüm 6 ve 10'daki ayrı workflow dosyaları yerine bütün aşamalar tek bir **AI Lead Hunter** workflow'undadır.
 - **AI:** OpenAI `gpt-4o-mini` (14 Ocak 2027'de kapatılacak). Günde en fazla 10 analiz ve 5 taslak; puan eşiği 50.
 - **İki metin:** AI her firmaya en fazla 200 karakterlik bağlantı notu yazar; kabul sonrası sabit mesaj (`FOLLOWUP_MESSAGE`) elle gönderilir.
-- **Hedef bölge:** 81 ilin tamamı.
+- **Hedef bölge:** 81 ilin tamamı; her aramada hepsi birlikte taranır (il başına en fazla 3 yeni firma).
 - **Tek temas:** Bir firma için yalnızca bir temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. İkisi de veritabanı seviyesinde uygulanır.
 - **Çalışma yeri:** Kullanıcının kendi bilgisayarı (Windows, Docker). Sunucuya taşınabilir.
 - **Gönderici kimliği:** Şirket unvanı veya MERSİS zorunlu alan değildir; kişi adı ve kısa tanıtım yapılandırılır.

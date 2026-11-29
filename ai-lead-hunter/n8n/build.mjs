@@ -47,8 +47,10 @@ const discovery = [
     sql('Keşif: bağlam', 'SELECT ctx_discovery() AS ctx'),
     code('Keşif: sorgu', `${lib('osm.js')}
 const ctx = $input.first().json.ctx;
-if (!(ctx.quota > 0)) return [];
-return [{ json: { url: ctx.overpass_url, query: buildOverpassQuery(ctx.city), city: ctx.city, quota: ctx.quota } }];`),
+return ctx.cities.map((city) => ({ json: { url: ctx.overpass_url, query: buildOverpassQuery(city), city } }));`),
+    // Dongu: bir ilin sorgusu bitmeden sonraki baslamaz (ucretsiz sunucu ust uste istegi reddeder).
+    // HTTP dugumunun "batching" ayari istekleri bekletmeden araliklarla baslattigi icin yetmez.
+    node('Keşif: sırayla', 'splitInBatches', 3, { batchSize: 1, options: {} }),
     node('Keşif: OpenStreetMap', 'httpRequest', 4.2, {
       method: 'POST',
       url: '={{ $json.url }}',
@@ -58,18 +60,21 @@ return [{ json: { url: ctx.overpass_url, query: buildOverpassQuery(ctx.city), ci
       contentType: 'form-urlencoded',
       bodyParameters: { parameters: [{ name: 'data', value: '={{ $json.query }}' }] },
       options: { timeout: 90000 },
-    }, { retryOnFail: true, maxTries: 3, waitBetweenTries: 5000, onError: 'continueRegularOutput' }),
+    }, { onError: 'continueRegularOutput' }),
+    node('Keşif: bekle', 'wait', 1.1, { amount: 2, unit: 'seconds' }, { webhookId: 'lh-discovery-wait' }),
     code('Keşif: dönüştür', `${lib('osm.js')}
-const request = $('Keşif: sorgu').first().json;
-let companies = [];
-let error = '';
-try {
-  companies = parseOverpass($input.first().json, request.city);
-} catch (e) {
-  error = 'OpenStreetMap sorgusu basarisiz (' + request.city + '): ' + e.message;
-}
-return [{ json: { companies, quota: request.quota, error } }];`),
-    sql('Keşif: kaydet', "SELECT import_companies($1::jsonb, $2::int) AS eklenen, CASE WHEN $3 <> '' THEN log_error('WF-01', 'Keşif', $3) END", 'JSON.stringify($json.companies), $json.quota, $json.error'),
+const requests = $('Keşif: sorgu').all();
+const results = $input.all().map((item, i) => {
+  const { city } = requests[i].json;
+  try {
+    // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.
+    return { city, companies: parseOverpass(item.json, city).slice(0, 200), error: '' };
+  } catch (e) {
+    return { city, companies: [], error: e.message };
+  }
+});
+return [{ json: { results } }];`),
+    sql('Keşif: kaydet', 'SELECT save_discovery($1::jsonb) AS eklenen', 'JSON.stringify($json)'),
 ];
 
 const enrich = [
@@ -277,6 +282,11 @@ lanes.forEach(([title, entry, chain], row) => {
   entry.forEach((t) => connect(t, chain[0]));
   chain.slice(1).forEach((n, i) => connect(chain[i], n));
 });
+
+// Kesif dongusu dogrusal degil: cikis 0 = bitti, cikis 1 = siradaki il.
+const link = (name) => ({ node: name, type: 'main', index: 0 });
+connections['Keşif: sırayla'] = { main: [[link('Keşif: dönüştür')], [link('Keşif: OpenStreetMap')]] };
+connections['Keşif: bekle'] = { main: [[link('Keşif: sırayla')]] };
 
 const workflow = {
   id: WORKFLOW_ID, name: 'AI Lead Hunter', active: false, nodes, connections, pinData: {},

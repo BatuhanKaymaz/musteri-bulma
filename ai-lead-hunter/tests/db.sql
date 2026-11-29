@@ -150,5 +150,29 @@ SELECT pg_temp.assert(ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_buil
 SELECT save_draft(jsonb_build_object('company_id', id, 'model', 'm', 'error', 'x')) FROM companies, generate_series(1, 2) WHERE company_name = 'Toplu 1';
 SELECT pg_temp.assert(NOT (ctx_draft() -> 'companies' @> jsonb_build_array(jsonb_build_object('company_name', 'Toplu 1'))), 'iki hatadan sonra tekrar denenmez');
 
+-- kesif: butun iller tek seferde, il basina limit, basarisiz il yeniden denenir
+UPDATE app_settings SET value = 'Aydın,Batman' WHERE key = 'discovery_cities';
+INSERT INTO app_settings(key, value) VALUES ('discovery_per_city_limit', '2') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;
+DELETE FROM city_scans;
+SELECT pg_temp.assert(ctx_discovery() -> 'cities' = '["Aydın","Batman"]'::jsonb, 'butun iller birlikte verilir');
+SELECT pg_temp.assert(jsonb_array_length(ctx_discovery() -> 'cities') = 0, 'suren tarama tekrar baslatilmaz');
+UPDATE companies SET enrichment_status = 'failed' WHERE enrichment_status = 'pending';
+SELECT save_discovery(jsonb_build_object('results', jsonb_build_array(
+  jsonb_build_object('city', 'Aydın', 'error', '', 'companies', (SELECT jsonb_agg(jsonb_build_object('company_name', 'Ay ' || g, 'city', 'Aydın', 'source_url', 'x', 'source_name', 'openstreetmap')) FROM generate_series(1, 4) g)),
+  jsonb_build_object('city', 'Batman', 'error', 'zaman asimi', 'companies', '[]'::jsonb))));
+SELECT pg_temp.assert((SELECT count(*) FROM companies WHERE city = 'Aydın' AND company_name LIKE 'Ay %') = 2, 'il basina limit');
+SELECT pg_temp.assert(EXISTS (SELECT 1 FROM workflow_errors WHERE workflow_name = 'WF-01' AND message LIKE '%Batman%'), 'basarisiz il loglanir');
+UPDATE city_scans SET attempted_at = now() - interval '2 hours';
+SELECT pg_temp.assert(ctx_discovery() -> 'cities' = '["Batman"]'::jsonb, 'yalnizca basarisiz il yeniden denenir');
+UPDATE app_settings SET value = 'true' WHERE key = 'automation_paused';
+UPDATE city_scans SET attempted_at = now() - interval '2 hours';
+SELECT pg_temp.assert(jsonb_array_length(ctx_discovery() -> 'cities') = 0, 'durdurulunca kesif yok');
+UPDATE app_settings SET value = 'false' WHERE key = 'automation_paused';
+
+-- inceleme sirasi illere dagitilir
+SELECT import_company(jsonb_build_object('company_name', n, 'city', il, 'website', w, 'source_url', 'x', 'source_name', 'openstreetmap'))
+FROM (VALUES ('Ay 8', 'Aydın', 'http://ay8.test'), ('Ay 9', 'Aydın', 'http://ay9.test'), ('Bat 1', 'Batman', 'http://bat1.test')) v(n, il, w);
+SELECT pg_temp.assert((SELECT count(DISTINCT c.city) FROM jsonb_array_elements(ctx_enrichment(2) -> 'companies') e JOIN companies c ON c.id = (e ->> 'id')::bigint) = 2, 'inceleme iki ilden alir');
+
 ROLLBACK;
 \echo 'TUM VERITABANI TESTLERI GECTI'

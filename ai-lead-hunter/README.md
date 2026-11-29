@@ -55,13 +55,13 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 
 > **Ücretsiz LinkedIn hesabında notlu bağlantı isteği ayda yaklaşık 5 tanedir.** Hakkınız bitince isteği notsuz gönderin; sabit mesaj yine kullanılabilir.
 
-**İl sırası:** her keşif sıradaki ili tarar. Bir il günlük firma limitini (20) genellikle tek başına doldurur; bu durumda 81 ilin tamamı yaklaşık 81 günde taranır.
+**İl taraması:** her aramada henüz taranmamış bütün iller (81) tek tek sorgulanır; bir il günde bir kez başarıyla taranır. Ücretsiz OpenStreetMap sunucusu sık sık dolu olur; hata veren iller en erken 90 dakika sonraki çalışmada yeniden denenir. Her ilden en fazla `DISCOVERY_PER_CITY_LIMIT` (3) yeni firma eklenir. Tam tarama dakikalar sürer; diğer aşamalar ondan sonra çalışır. Site inceleme (çalışma başına 10 firma) ve AI analizi (günde 10) illere dağıtılır, bu yüzden bütün illerin analiz edilmesi günler alır.
 
 ## Workflow ve çalışma saatleri
 
 n8n'de tek workflow vardır: **AI Lead Hunter**. Tuvalde her satır bir iştir.
 
-- **08:00–18:00 arası saat başı** ve **23:50:** keşif → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
+- **08:00–18:00 arası saat başı** ve **23:50:** keşif (bütün iller) → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
 - **Kendi tetikleyicisiyle:** CSV formu, takip paneli (açılış ve butonlar), hata kaydı
 
 Bilgisayar veya Docker kapalıyken kaçan çalışmalar sonradan tekrarlanmaz.
@@ -106,14 +106,13 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 
 | Alan | Durum |
 |---|---|
-| Birim testleri (27) ve veritabanı kuralları | Geçti |
-| Uçtan uca, sahte site/AI ile (35 kontrol) | Geçti |
-| Gerçek OpenAI (`gpt-4o-mini`): analiz ve taslak, tam akış, hayali firmalarla | Çalıştı |
-| Gerçek OpenStreetMap sorgusu ve gerçek site okuma (küçük örnek) | Çalıştı |
-| Panel butonları, gerçek tarayıcıda (headless Edge) | Geçti |
-| Yedekleme, geri yükleme, bozuk yedeğin reddi | Geçti |
-| Temiz kurulum ve tekrar çalıştırma | Geçti |
-| **Gerçek firmalarda analiz ve taslak kalitesi** | **Denenmedi** |
+| Birim testleri (29) ve veritabanı kuralları | Geçti |
+| Uçtan uca, sahte site/AI ile (38 kontrol) | Geçti |
+| Gerçek `gpt-4o-mini`: bağlantı notu, 5 hayali firma, 2 tur | 10/10 not 200 karakter sınırında, imzasız |
+| **81 ilin gerçek OpenStreetMap sunucusunda taranması** | **Başarılamadı** (29 Kasım 2026: sunucu dolu, ardından erişilemedi) |
+| Gerçek tek il sorgusu ve gerçek site okuma (küçük örnek, önceki sürüm) | Çalıştı |
+| Panel butonları (headless Edge), yedekten geri yükleme, temiz kurulum (önceki sürüm) | Geçti, bu sürümde tekrarlanmadı |
+| **Gerçek firmalarda analiz ve not kalitesi** | **Denenmedi** |
 | Anthropic sağlayıcısı | Yalnızca birim testi |
 | Başka bir bilgisayar veya sunucu | Denenmedi |
 

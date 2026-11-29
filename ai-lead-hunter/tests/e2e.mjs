@@ -52,8 +52,9 @@ try {
 
   // Tek calistirma butun asamalari sirayla yurutur.
   run(MAIN);
-  check('kesif: ayni domain tek kayit', query('SELECT count(*) FROM companies'), '3');
-  check('kesif: kaynak ve tarih saklanir', query("SELECT count(*) FROM companies WHERE source_url LIKE 'https://www.openstreetmap.org/node/%' AND collected_at IS NOT NULL"), '3');
+  check('kesif: ayni domain tek kayit', query('SELECT count(*) FROM companies'), '4');
+  check('kesif: butun iller ayni calismada', query("SELECT (SELECT string_agg(city, ',' ORDER BY city) FROM city_scans WHERE succeeded_at IS NOT NULL) || ':' || (SELECT city FROM companies WHERE domain = 'konyaun.test')"), 'Bursa,Konya:Konya');
+  check('kesif: kaynak ve tarih saklanir', query("SELECT count(*) FROM companies WHERE source_url LIKE 'https://www.openstreetmap.org/node/%' AND collected_at IS NOT NULL"), '4');
   const makine = "(SELECT id FROM companies WHERE domain = 'testmakine.test')";
   check('inceleme: alt sayfalar okunur', query(`SELECT enrichment_status || ':' || jsonb_array_length(evidence_urls) FROM companies WHERE id = ${makine}`), 'enriched:3');
   check('inceleme: yalnizca kurumsal adres', query(`SELECT generic_email FROM companies WHERE id = ${makine}`), 'info@testmakine.test');
@@ -66,14 +67,15 @@ try {
   check('puanlama ayni calismada', query('SELECT lead_score FROM lead_analysis'), '79');
   check('taslak ayni calismada', query("SELECT count(*) || ':' || min(status) || ':' || min(target_role) FROM outreach"), '1:draft:Genel Müdür');
   check('token kullanimi yazilir', query("SELECT count(*) || ':' || sum(input_tokens) FROM ai_usage"), '3:300');
-  check('rapor ayni calismada', query("SELECT (content ->> 'bulunan_firma') || ':' || (content ->> 'taslak') || ':' || (content ->> 'gonderildi') FROM reports WHERE period_type = 'daily'"), '3:1:0');
+  check('rapor ayni calismada', query("SELECT (content ->> 'bulunan_firma') || ':' || (content ->> 'taslak') || ':' || (content ->> 'gonderildi') FROM reports WHERE period_type = 'daily'"), '4:1:0');
   run(MAIN);
   run(MAIN);
-  check('tekrar calisinca firma, analiz, taslak cogalmaz', query("SELECT (SELECT count(*) FROM companies) || ':' || (SELECT count(*) FROM lead_analysis) || ':' || (SELECT count(*) FROM outreach)"), '3:1:1');
+  check('tekrar calisinca firma, analiz, taslak cogalmaz', query("SELECT (SELECT count(*) FROM companies) || ':' || (SELECT count(*) FROM lead_analysis) || ':' || (SELECT count(*) FROM outreach)"), '4:1:1');
   check('analiz: iki denemeden sonra birakilir', query("SELECT analysis_failures || ':' || (SELECT count(*) FROM ai_usage) FROM companies WHERE domain = 'testlojistik.test'"), '2:4');
 
   // Bir asama hata verirse digerleri calismaya devam eder.
   query("UPDATE app_settings SET value = 'http://mock.test/yok' WHERE key = 'overpass_url'");
+  query('DELETE FROM city_scans');
   query("UPDATE companies SET enrichment_status = 'pending', enriched_at = NULL WHERE domain = 'testlojistik.test'");
   run(MAIN);
   check('kesif hatasi sonraki asamalari durdurmaz ve loglanir', query("SELECT enrichment_status || ':' || (SELECT count(*) FROM workflow_errors WHERE workflow_name = 'WF-01') FROM companies WHERE domain = 'testlojistik.test'"), 'enriched:1');
@@ -108,10 +110,13 @@ try {
   check('panel: otomasyon durdurulur', query("SELECT value FROM app_settings WHERE key = 'automation_paused'"), 'true');
   query('DELETE FROM companies WHERE domain = \'testlojistik.test\'');
   run(MAIN);
-  check('durdurma: kesif calismaz', query('SELECT count(*) FROM companies'), '2');
+  check('durdurma: kesif calismaz', query('SELECT count(*) FROM companies'), '3');
   await post({ token, action: 'resume' });
+  query('DELETE FROM city_scans');
   run(MAIN);
-  check('devam: silinen firma geri gelir, dislanan degismez', query("SELECT count(*) || ':' || count(*) FILTER (WHERE excluded_at IS NOT NULL) FROM companies"), '3:1');
+  check('devam: silinen firma geri gelir, dislanan degismez', query("SELECT count(*) || ':' || count(*) FILTER (WHERE excluded_at IS NOT NULL) FROM companies"), '4:1');
+
+  await sleep(500); // uzun senkron calismadan sonra bos baglanti kapanmis olabilir
 
   // WF-01b: CSV formu
   const form = new FormData();

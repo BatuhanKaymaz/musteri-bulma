@@ -11,6 +11,9 @@ const overpass = {
   ],
 };
 
+// Ikinci il: sitesi olmayan bir adres (inceleme basarisiz olur).
+const overpassKonya = { elements: [element(9, 'Konya Deneme Un', 'http://konyaun.test')] };
+
 const html = (body) => `<!doctype html><html><head><title>t</title></head><body>${body}</body></html>`;
 const sites = {
   'testmakine.test/': html('<h1>Test Makine</h1><p>Bursa fabrikamızda CNC ile metal parça üretimi yapıyoruz.</p><a href="/hakkimizda">Hakkımızda</a><a href="/iletisim">İletişim</a><script>gizli()</script>'),
@@ -47,6 +50,8 @@ function aiReply(request) {
   return { choices: [{ message: { content: text }, finish_reason: 'stop' }], usage: { prompt_tokens: 100, completion_tokens: 50 } };
 }
 
+let overpassBusy = false;
+
 http.createServer((req, res) => {
   let body = '';
   req.on('data', (chunk) => { body += chunk; });
@@ -54,7 +59,16 @@ http.createServer((req, res) => {
     const host = String(req.headers.host).split(':')[0].replace(/^www\./, '');
     const send = (status, type, content) => { res.writeHead(status, { 'content-type': type }); res.end(content); };
     console.log(req.method, host, req.url);
-    if (host === 'mock.test' && req.url === '/api/interpreter') return send(200, 'application/json', JSON.stringify(overpass));
+    if (host === 'mock.test' && req.url === '/api/interpreter') {
+      // Gercek sunucu gibi: ust uste gelen sorgu reddedilir.
+      if (overpassBusy) return send(429, 'text/plain', 'Too Many Requests');
+      overpassBusy = true;
+      setTimeout(() => {
+        overpassBusy = false;
+        send(200, 'application/json', JSON.stringify(/Konya/.test(decodeURIComponent(body)) ? overpassKonya : overpass));
+      }, 4000);
+      return undefined;
+    }
     if (host === 'mock.test' && req.url === '/v1/chat/completions') {
       if (req.headers.authorization !== 'Bearer fake-test-key') return send(401, 'application/json', '{"error":{"message":"baslik eksik"}}');
       return send(200, 'application/json', JSON.stringify(aiReply(JSON.parse(body))));
