@@ -1,0 +1,7 @@
+# Linux container'lara baglanan dosyalar LF kalmali.
+*.sh text eol=lf
+*.sql text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.yml text eol=lf

@@ -1,19 +1,43 @@
 # AI LEAD HUNTER
 ## Yapay Zekâ Destekli Müşteri Bulma ve Satış Otomasyonu
 
-**Proje sürümü:** 1.0  
-**Hedef pazar:** Türkiye  
-**Hedef müşteri:** Küçük ve orta ölçekli işletmeler (KOBİ)  
-**Otomasyon altyapısı:** n8n  
-**Veritabanı:** PostgreSQL  
-**Dağıtım:** Docker Compose  
+**Proje sürümü:** 1.1
+**Hedef pazar:** Türkiye
+**Hedef müşteri:** Küçük ve orta ölçekli işletmeler (KOBİ)
+**Otomasyon altyapısı:** n8n
+**Veritabanı:** PostgreSQL
+**Dağıtım:** Docker Compose
 **Arayüz dili:** Türkçe
+**Kullanıcı:** Tek kişi (freelancer, şirketi yok)
+
+---
+
+# SÜRÜM 1.1 KAPSAMI (bu bölüm metnin geri kalanından önceliklidir)
+
+İlk sürümde sistem **hiçbir mesajı kendisi göndermez.** Firmayı bulur, inceler, puanlar, LinkedIn mesaj taslağı hazırlar. Kullanıcı kişiyi LinkedIn'de kendisi bulur, taslağı okuyup **elle gönderir** ve sonucu panelde işaretler.
+
+| Sürüm 1.1'de var | Ertelendi (sürüm 2, Ek A) |
+|---|---|
+| Firma keşfi (OpenStreetMap ve CSV) | Otomatik e-posta gönderimi |
+| Web sitesi inceleme | Uygunluk kapısı (Compliance Gate), İYS |
+| AI analizi ve puanlama | SMTP / IMAP, bounce ve yanıt otomasyonu |
+| LinkedIn mesaj taslağı | |
+| Elle takip paneli, günlük/haftalık rapor | |
+
+Alınan kararlar:
+
+- **LinkedIn:** Otomatik veri çekme, bağlantı isteği veya mesaj gönderimi yoktur. Sistem LinkedIn sunucularına istek atmaz; yalnızca kullanıcının tıklayacağı bir arama bağlantısı gösterir.
+- **Keşif kaynağı:** OpenStreetMap (Overpass API, ODbL atfı ile) ve kullanıcının yüklediği CSV. Google Places ana kaynak değildir; içeriğinin kalıcı saklanması kısıtlıdır.
+- **Karar vericiler:** AI hedef pozisyonu önerir, kişiyi kullanıcı elle girer.
+- **Tek temas:** Bir firma için yalnızca bir temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. İkisi de veritabanı seviyesinde uygulanır.
+- **Çalışma yeri:** Kullanıcının kendi bilgisayarı (Windows, Docker). Sunucuya taşınabilir.
+- **Gönderici kimliği:** Şirket unvanı veya MERSİS zorunlu alan değildir; kişi adı ve kısa tanıtım yapılandırılır.
 
 ---
 
 # 1. PROJENİN AMACI
 
-AI Lead Hunter, Türkiye'deki işletmeleri otomatik olarak araştıran, potansiyel müşterileri bulan, yapay zekâ ile analiz eden, satın alma ihtimali yüksek firmaları belirleyen ve uygun koşullarda kişiselleştirilmiş satış iletişimi gerçekleştiren bir müşteri bulma sistemidir.
+AI Lead Hunter, Türkiye'deki işletmeleri otomatik olarak araştıran, potansiyel müşterileri bulan, yapay zekâ ile analiz eden, satın alma ihtimali yüksek firmaları belirleyen ve kullanıcının elle göndereceği kişiselleştirilmiş mesaj taslağını hazırlayan bir müşteri bulma sistemidir.
 
 Sistemin temel amacı, şirketimize yeni müşteriler kazandırmaktır.
 
@@ -157,19 +181,15 @@ Sistem aşağıdaki sırayla çalışmalıdır:
 1. Hedef firma araştırması başlatılır.
 2. Uygun kaynaklardan şirketler keşfedilir.
 3. Şirket kayıtları veritabanına kaydedilir.
-4. Mükerrer firma kontrolü yapılır.
+4. Mükerrer ve dışlanmış firma kontrolü yapılır.
 5. Firma web sitesi ve faaliyetleri incelenir.
-6. Karar verici pozisyonları araştırılır.
-7. AI firma analizi gerçekleştirilir.
-8. Potansiyel müşteri puanı hesaplanır.
-9. Önerilen hizmet belirlenir.
-10. İletişim bilgilerinin kaynağı ve hukuki durumu değerlendirilir.
-11. Ticari ileti gönderim uygunluğu kontrol edilir.
-12. Uygun aday için kişiselleştirilmiş e-posta hazırlanır.
-13. Uygunluk kontrolünü geçen e-posta otomatik gönderilir.
-14. Gönderim sonucu kaydedilir.
-15. Gelen yanıtlar takip edilir.
-16. Günlük ve haftalık rapor oluşturulur.
+6. AI firma analizi gerçekleştirilir.
+7. Potansiyel müşteri puanı hesaplanır.
+8. Önerilen hizmet ve hedef pozisyon belirlenir.
+9. Uygun aday için LinkedIn mesaj taslağı hazırlanır.
+10. Kullanıcı taslağı okur, kişiyi LinkedIn'de bulur ve elle gönderir.
+11. Kullanıcı sonucu panelde işaretler.
+12. Günlük ve haftalık rapor oluşturulur.
 
 Her aşama ayrı ayrı izlenebilmelidir.
 
@@ -186,7 +206,6 @@ Kullanılacak teknolojiler:
 | Docker | Uygulama ortamı |
 | Docker Compose | Servis yönetimi |
 | AI API | Firma analizi ve metin oluşturma |
-| SMTP / E-posta API | E-posta gönderimi |
 | HTTP Request | Dış servis entegrasyonları |
 
 İlk sürümde gereksiz servisler ve karmaşık mimari oluşturma.
@@ -209,7 +228,7 @@ Görevleri:
 
 - Zamanlanmış olarak çalışmak.
 - Hedef sektör ve şehirleri belirlemek.
-- LinkedIn ve diğer izinli kaynaklardan firma keşfetmek.
+- OpenStreetMap, CSV ve diğer izinli kaynaklardan firma keşfetmek. LinkedIn'e otomatik istek atılmaz.
 - Şirket bilgilerini toplamak.
 - Firma adını ve web sitesini normalize etmek.
 - Mükerrer kayıtları kontrol etmek.
@@ -235,24 +254,17 @@ Kaynağı bulunmayan bilgileri kesin gerçek olarak kaydetme.
 
 ## WF-03: Decision Maker Discovery
 
-Firma içerisindeki uygun karar vericileri belirle.
+Sürüm 1.1'de ayrı bir otomasyon workflow'u yoktur.
 
-Öncelikli pozisyonlar:
-
-- Şirket sahibi.
-- Kurucu.
-- CEO.
-- Genel müdür.
-- IT müdürü.
-- Operasyon müdürü.
-- Dijital dönüşüm yöneticisi.
-- Teknoloji yöneticisi.
+- AI analizi hedeflenecek pozisyonları önerir.
+- Panel, kullanıcının tıklayacağı bir LinkedIn arama bağlantısı gösterir.
+- Kullanıcı bulduğu kişiyi (pozisyon, isteğe bağlı ad, kaynak bağlantısı) panelden elle girer.
 
 Bir kişinin şirketle ilişkisinin güncel olduğu doğrulanamıyorsa bu durum belirtilmelidir.
 
 Kişisel iletişim bilgileri tahmin edilmemelidir.
 
-LinkedIn platformunun izin vermediği otomatik veri toplama yöntemleri kullanılmamalıdır.
+Elle girilse de karar verici bilgisi kişisel veridir (KVKK): yalnızca gerekli alanlar saklanır ve silme yolu sağlanır.
 
 ## WF-04: AI Lead Analysis
 
@@ -319,6 +331,394 @@ Başlangıç puanlama sistemi:
 Puanlama eşiği değiştirilebilir olmalıdır.
 
 Puan tek başına iletişim izni anlamına gelmez.
+
+## WF-07: Message Draft (LinkedIn)
+
+Puan eşiğini geçen, dışlanmamış ve daha önce temas kaydı açılmamış firmalar için mesaj taslağı hazırlanır.
+
+Taslak:
+
+- Türkçe, profesyonel, kısa ve anlaşılır olmalı (en fazla 600 karakter).
+- Firmanın faaliyet alanına özel olmalı.
+- Önerilen hizmetin faydasını açıklamalı.
+- Gerçek olmayan referans, iddia veya yanıltıcı ifade içermemeli.
+- Gönderen kişinin kimliğini doğru belirtmeli.
+- Kullanılan firma bilgisi ve kişiselleştirme gerekçesi kaydedilmeli.
+
+Sistem taslağı göndermez.
+
+## WF-11: Panel
+
+Kullanıcı adı ve parola korumalı, tek sayfalık takip ekranı.
+
+- Taslakları listeler.
+- Durum işaretletir: gönderildi, cevap geldi, ilgileniyor, görüşme, ilgilenmiyor, atla.
+- Karar verici girişi alır.
+- Otomasyonu durdurup başlatır.
+- Son rapor ve hataları gösterir.
+
+(WF-06, WF-08 ve WF-09 sürüm 2'ye ertelenmiştir; bkz. Ek A.)
+
+## WF-10: Reporting
+
+Günlük ve haftalık rapor oluştur.
+
+Raporlarda şu bilgiler bulunmalıdır:
+
+- Bulunan firma sayısı.
+- İncelenen firma sayısı.
+- Analiz edilen firma sayısı.
+- Puanı eşik üzerindeki firma sayısı.
+- Oluşturulan taslak sayısı.
+- Elle gönderildiği işaretlenen mesaj sayısı.
+- Gelen cevap, ilgilenen, görüşme ve ilgilenmeyen sayıları.
+- AI çağrısı ve token kullanımı.
+- Workflow hatası sayısı.
+
+# 7. VERİTABANI TASARIMI
+
+PostgreSQL kullanılmalıdır.
+
+Aşağıdaki tablolar oluşturulmalıdır:
+
+## companies
+
+- id
+- company_name
+- website
+- sector
+- city
+- company_size
+- description
+- source_url
+- source_name
+- created_at
+- updated_at
+
+## contacts
+
+- id
+- company_id
+- full_name
+- job_title
+- linkedin_url
+- business_email
+- source_url
+- verification_status
+- created_at
+- updated_at
+
+## lead_analysis
+
+- id
+- company_id
+- analysis_json
+- possible_needs
+- recommended_services
+- lead_score
+- confidence
+- analysis_model
+- created_at
+
+## outreach
+
+- id
+- company_id
+- contact_id
+- channel
+- draft_text
+- target_role
+- personalization_reason
+- status (draft, sent, replied, interested, meeting, not_interested, skipped)
+- sent_at
+- created_at
+- updated_at
+
+## suppression_list
+
+- id
+- company_name_key
+- domain
+- reason
+- source
+- created_at
+
+Yardımcı tablolar: app_settings, ai_usage, workflow_errors, reports, panel_tokens, schema_migrations.
+
+Gerekli foreign key, unique constraint ve index yapıları oluşturulmalıdır.
+
+Mükerrer firmalar, aynı firmaya ikinci temas ve dışlanan firmaya yeni temas veritabanı seviyesinde engellenmelidir.
+
+Tarih alanları UTC olarak saklanmalı, kullanıcıya gösterilirken uygun saat dilimine dönüştürülmelidir.
+
+Veri saklama ve silme politikaları belgelenmelidir.
+
+# 8. GÜVENLİK
+
+Sistem internete bağlı çalışabileceği için güvenlik önceliklidir.
+
+Zorunlu önlemler:
+
+1. API anahtarları kaynak koduna yazılmamalı.
+2. Şifreler environment variables veya n8n Credentials içinde saklanmalı.
+3. Güçlü ve benzersiz n8n şifreleri kullanılmalı.
+4. N8N_ENCRYPTION_KEY güçlü ve rastgele oluşturulmalı.
+5. PostgreSQL doğrudan internete açılmamalı.
+6. n8n yönetim paneline erişim sınırlandırılmalı.
+7. Uzaktan erişim gerekiyorsa HTTPS kullanılmalı.
+8. Docker ağları ayrıştırılmalı.
+9. En az yetki prensibi uygulanmalı.
+10. Loglarda API anahtarı ve hassas bilgiler tutulmamalı.
+11. Veritabanı yedekleri düzenli alınmalı.
+12. Yedekten geri yükleme test edilmelidir.
+13. Servisler ve Docker imajları güncel tutulmalıdır.
+14. Başarısız işlemler ve şüpheli aktiviteler loglanmalıdır.
+15. Otomasyonu tek noktadan durdurma mekanizması bulunmalıdır.
+
+n8n ve PostgreSQL servisleri için kalıcı Docker volume kullanılmalıdır.
+
+# 9. DOCKER VE SUNUCU
+
+Proje Docker Compose ile çalışmalıdır.
+
+İlk sürümde temel servisler:
+
+- n8n
+- PostgreSQL
+
+Gerekirse daha sonra reverse proxy ve ek servisler eklenebilir.
+
+Sunucu ortamı:
+
+- Windows 10/11.
+- 8 GB RAM.
+- Docker kurulu.
+- İnternet bağlantısı mevcut.
+- 1–5 eş zamanlı kullanıcı hedefi.
+
+Sistem kaynakları verimli kullanılmalıdır.
+
+Docker Compose dosyası hazırlanmalıdır.
+
+Veritabanı ve n8n verileri container silindiğinde kaybolmamalıdır.
+
+Kurulum, başlatma, durdurma, güncelleme ve yedekleme adımları README dosyasında anlatılmalıdır.
+
+Sunucu paylaşımı ve uzaktan erişim kararı yapılandırılabilir olmalıdır. Güvenlik değerlendirmesi yapılmadan yönetim panelini internete açma.
+
+# 10. PROJE KLASÖR YAPISI
+
+```
+ai-lead-hunter/
+├── docker-compose.yml
+├── docker-compose.test.yml
+├── .env.example
+├── .gitignore
+├── README.md
+├── database/
+│   ├── init.sql
+│   ├── migrate.sh
+│   └── migrations/
+├── n8n/
+│   ├── bootstrap.sh
+│   ├── build.mjs          (workflow JSON'larını üretir)
+│   ├── code/              (Code node kaynakları)
+│   └── workflows/
+│       ├── wf-00-error-handler.json
+│       ├── wf-01-company-discovery.json
+│       ├── wf-01b-csv-import.json
+│       ├── wf-02-company-enrichment.json
+│       ├── wf-04-ai-lead-analysis.json
+│       ├── wf-05-lead-qualification.json
+│       ├── wf-07-message-draft.json
+│       ├── wf-10-reporting.json
+│       └── wf-11-panel.json
+├── scripts/               (kurulum, yedek, geri yükleme)
+├── tests/
+├── docs/
+│   ├── architecture.md
+│   ├── compliance.md
+│   ├── deployment.md
+│   └── operations.md
+└── backups/
+```
+
+Gereksiz klasör ve servis ekleme.
+
+# 11. ENVIRONMENT VARIABLES
+
+`.env.example` dosyasını oluştur. Başlıca değişkenler:
+
+- Veritabanı: `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `N8N_DB_PASSWORD`
+- n8n: `N8N_ENCRYPTION_KEY`, `N8N_PORT`
+- Panel: `PANEL_USER`, `PANEL_PASSWORD`
+- AI: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`
+- Gönderici: `SENDER_NAME`, `SENDER_INTRO`
+- Hedef ve limitler: `DISCOVERY_CITIES`, `DAILY_COMPANY_DISCOVERY_LIMIT=20`, `DAILY_DRAFT_LIMIT=10`, `MINIMUM_LEAD_SCORE=70`
+
+Gerçek API anahtarlarını hiçbir zaman `.env.example` içine yazma.
+
+`.env` dosyası Git'e gönderilmemelidir.
+
+# 12. HATA YÖNETİMİ VE İZLEME
+
+Her workflow için:
+
+- Hata yakalama.
+- Hata loglama.
+- Sınırlı tekrar deneme.
+- Başarısız işlem takibi.
+- Bildirim mekanizması.
+
+oluşturulmalıdır.
+
+Aynı işlem iki kez çalıştırıldığında mükerrer firma, analiz veya taslak oluşmamalıdır.
+
+API limitlerine uyulmalıdır.
+
+İşlem hataları sessizce geçiştirilmemelidir.
+
+Global `automation_paused` ayarı oluştur. Aktif olduğunda hiçbir zamanlanmış iş çalışmamalı.
+
+# 13. GELİŞTİRME AŞAMALARI
+
+Projeyi aşamalı olarak geliştir.
+
+## Aşama 1: Altyapı
+
+- Proje klasörlerini oluştur.
+- Docker Compose dosyasını hazırla.
+- n8n ve PostgreSQL servislerini çalıştır.
+- Kalıcı volume yapılandırmasını yap.
+- Bağlantıları test et.
+
+## Aşama 2: Veritabanı
+
+- Tabloları oluştur.
+- Foreign key yapılarını kur.
+- Index ve unique constraint ekle.
+- Migration sistemi oluştur.
+
+## Aşama 3: Firma keşfi
+
+- İlk veri kaynaklarını entegre et.
+- Firma keşif workflow'unu oluştur.
+- Mükerrer kayıt kontrolünü test et.
+- Kaynak takibini uygula.
+
+## Aşama 4: AI analizi
+
+- AI API bağlantısını oluştur.
+- Firma analizi workflow'unu geliştir.
+- JSON çıktısını doğrula.
+- Puanlama sistemini test et.
+- Model maliyetini ve kullanımını izle.
+
+## Aşama 5: Mesaj taslağı ve takip paneli
+
+- Taslak workflow'unu oluştur.
+- Panelden durum ve karar verici girişini sağla.
+- İkinci temas ve dışlama kurallarını test et.
+
+## Aşama 6: (Sürüm 2'ye ertelendi)
+
+E-posta kanalı; bkz. Ek A.
+
+## Aşama 7: Raporlama ve izleme
+
+- Günlük rapor oluştur.
+- Haftalık rapor oluştur.
+- Hata bildirimlerini ekle.
+- Temas sonuçlarını takip et.
+- Otomasyonu durdurma ayarını test et.
+
+## Aşama 8: Pilot kullanım
+
+- Önce test verileriyle çalıştır.
+- Gerçek firmaları kontrollü şekilde analiz et.
+- Mesaj taslaklarının doğruluğunu elle kontrol et.
+- Sınırlı pilot başlat.
+- Sonuçları ölç.
+- Hataları düzelt.
+- Kademeli olarak genişlet.
+
+# 14. TEST VE KABUL KRİTERLERİ
+
+Sürüm 1.1 tamamlandığında aşağıdaki koşullar sağlanmalıdır:
+
+1. Docker Compose sorunsuz çalışmalı.
+2. n8n ve PostgreSQL bağlantısı kurulmalı.
+3. Veriler container yeniden başlatıldığında korunmalı.
+4. Firma keşfi çalışmalı.
+5. Mükerrer firma kayıtları engellenmeli.
+6. Firma kaynakları saklanmalı.
+7. AI analizleri yapılandırılmış JSON üretmeli.
+8. AI kanıtsız bilgileri gerçek gibi sunmamalı (alıntısı site metninde bulunmayan kanıt kaydedilmemeli).
+9. Lead score hesaplanmalı.
+10. Karar verici kayıtları kaynaklarıyla saklanmalı.
+11. Hiçbir workflow `linkedin.com` adresine istek atmamalı.
+12. Aynı firmaya ikinci temas kaydı açılamamalı.
+13. "İlgilenmiyor" işaretlenen firma tekrar listeye gelmemeli.
+14. Otomasyonu durdurma ayarı çalışmalı.
+15. Günlük rapor oluşturulmalı.
+16. Yedekleme ve geri yükleme test edilmeli.
+17. API anahtarları kaynak kodunda bulunmamalı.
+
+E-posta ile ilgili kriterler (uygunluk kapısı, suppression ile gönderim engeli, mükerrer gönderim, gönderim logu) sürüm 2'ye ertelenmiştir.
+
+# 15. CLAUDE İÇİN GELİŞTİRME TALİMATLARI
+
+Bu doküman projenin ana teknik şartnamesidir.
+
+Projeyi sıfırdan oluştururken aşağıdaki kurallara uy:
+
+1. Önce mimariyi ve klasör yapısını oluştur.
+2. Ardından Docker altyapısını hazırla.
+3. Sonra veritabanı tablolarını ve migration dosyalarını oluştur.
+4. Workflow'ları küçük ve bağımsız parçalar halinde geliştir.
+5. Her aşamadan sonra test gerçekleştir.
+6. Çalışmayan kodu tamamlanmış olarak gösterme.
+7. Gerçek olmayan API endpointleri uydurma.
+8. Doğrulanmamış LinkedIn API erişimi varmış gibi davranma.
+9. Gerçek olmayan hukuki onay veya izin kayıtları oluşturma.
+10. API anahtarlarını ve şifreleri kod içine yazma.
+11. n8n workflow JSON dosyaları içe aktarılabilir olmalı.
+12. SQL dosyaları tekrar çalıştırma ve migration mantığı açısından güvenli olmalı.
+13. Hataları ve kurulum adımlarını README dosyasına yaz.
+14. Testler için sahte firma ve iletişim verileri kullan.
+15. Gerçek kişilere izinsiz iletişim gönderme.
+16. Sürüm 1.1'de hiçbir otomatik gönderim özelliği ekleme.
+17. Hukuki kontrol mekanizmasını atlatılabilir şekilde tasarlama.
+18. Gereksiz teknoloji ve karmaşıklık ekleme.
+19. Kodları modüler ve bakımı kolay şekilde yaz.
+20. Projenin sonunda tüm dosyaların ve test sonuçlarının listesini sun.
+
+Bir entegrasyon için gerekli API anahtarı veya hesap erişimi yoksa entegrasyonu uydurma. Bunun yerine gerekli kullanıcı yapılandırmasını ve kurulum adımlarını açıkla.
+
+Eksik yapılandırma varsa sistemi güvenli biçimde durdur.
+
+# 16. PROJENİN TEMEL PRENSİBİ
+
+Bu sistemin başarısı çok sayıda e-posta göndermekle ölçülmemelidir.
+
+Önemli olan:
+
+- Doğru firmayı bulmak.
+- Doğru karar vericiyi belirlemek.
+- Gerçek bir iş ihtiyacını tespit etmek.
+- Uygun hizmeti önermek.
+- Hukuka uygun iletişim kurmak.
+- Olumlu satış fırsatları oluşturmaktır.
+
+Kalite, güvenlik, doğruluk ve sürdürülebilirlik gönderim hacminden daha önemlidir.
+
+**Son hedef (sürüm 1.1):** Minimum manuel çalışma ile Türkiye'deki potansiyel müşterileri keşfeden, analiz eden, sınıflandıran ve kullanıcının elle göndereceği mesajları hazırlayan bir AI Lead Hunter sistemi geliştirmek.
+
+---
+
+# EK A — ERTELENEN (SÜRÜM 2): E-POSTA KANALI
+
+Bu ek sürüm 1.1'de **uygulanmaz**. E-posta kanalı, İYS durumu netleşip hukuki inceleme yapıldıktan sonra eklenecektir. Canlı gönderim kullanıcı onayı olmadan açılmayacaktır.
 
 ## WF-06: Compliance Gate
 
@@ -421,74 +821,7 @@ OPT_OUT kategorisindeki adresler otomatik olarak suppression listesine eklenmeli
 
 Yanıtların otomatik olarak satış cevabına dönüştürülmesi ilk sürümde zorunlu değildir. Belirsiz ve önemli yanıtlar insan incelemesine yönlendirilmelidir.
 
-## WF-10: Reporting
-
-Günlük ve haftalık rapor oluştur.
-
-Raporlarda şu bilgiler bulunmalıdır:
-
-- Bulunan firma sayısı.
-- İncelenen firma sayısı.
-- Analiz edilen firma sayısı.
-- Puanı 70 üzerindeki firma sayısı.
-- ELIGIBLE sayısı.
-- BLOCKED sayısı.
-- MANUAL_REVIEW sayısı.
-- Oluşturulan e-posta sayısı.
-- Gönderilen e-posta sayısı.
-- Teslimat hataları.
-- Bounce sayısı.
-- Ret talepleri.
-- Gelen yanıtlar.
-- Olumlu yanıtlar.
-- Toplantı talepleri.
-
-Şikâyet ve ret oranları izlenmeli, belirlenen güvenlik eşikleri aşılırsa gönderim otomatik durdurulmalıdır.
-
-# 7. VERİTABANI TASARIMI
-
-PostgreSQL kullanılmalıdır.
-
-Aşağıdaki tablolar oluşturulmalıdır:
-
-## companies
-
-- id
-- company_name
-- website
-- sector
-- city
-- company_size
-- description
-- source_url
-- source_name
-- created_at
-- updated_at
-
-## contacts
-
-- id
-- company_id
-- full_name
-- job_title
-- linkedin_url
-- business_email
-- source_url
-- verification_status
-- created_at
-- updated_at
-
-## lead_analysis
-
-- id
-- company_id
-- analysis_json
-- possible_needs
-- recommended_services
-- lead_score
-- confidence
-- analysis_model
-- created_at
+## Ertelenen tablolar
 
 ## consent_records
 
@@ -548,234 +881,11 @@ Aşağıdaki tablolar oluşturulmalıdır:
 - classification
 - received_at
 
-Gerekli foreign key, unique constraint ve index yapıları oluşturulmalıdır.
+## email_logs ve replies dışındaki ertelenen ayarlar
 
-Mükerrer firmalar ve mükerrer e-posta gönderimleri veritabanı seviyesinde de engellenmelidir.
+EMAIL_PROVIDER, EMAIL_API_KEY, EMAIL_FROM_NAME, EMAIL_FROM_ADDRESS, DAILY_EMAIL_SEND_LIMIT, PAUSE_SEND
 
-Tarih alanları UTC olarak saklanmalı, kullanıcıya gösterilirken uygun saat dilimine dönüştürülmelidir.
-
-Veri saklama ve silme politikaları belgelenmelidir.
-
-# 8. GÜVENLİK
-
-Sistem internete bağlı çalışabileceği için güvenlik önceliklidir.
-
-Zorunlu önlemler:
-
-1. API anahtarları kaynak koduna yazılmamalı.
-2. Şifreler environment variables veya n8n Credentials içinde saklanmalı.
-3. Güçlü ve benzersiz n8n şifreleri kullanılmalı.
-4. N8N_ENCRYPTION_KEY güçlü ve rastgele oluşturulmalı.
-5. PostgreSQL doğrudan internete açılmamalı.
-6. n8n yönetim paneline erişim sınırlandırılmalı.
-7. Uzaktan erişim gerekiyorsa HTTPS kullanılmalı.
-8. Docker ağları ayrıştırılmalı.
-9. En az yetki prensibi uygulanmalı.
-10. Loglarda API anahtarı ve hassas bilgiler tutulmamalı.
-11. Veritabanı yedekleri düzenli alınmalı.
-12. Yedekten geri yükleme test edilmelidir.
-13. Servisler ve Docker imajları güncel tutulmalıdır.
-14. Başarısız işlemler ve şüpheli aktiviteler loglanmalıdır.
-15. Global gönderim durdurma mekanizması bulunmalıdır.
-
-n8n ve PostgreSQL servisleri için kalıcı Docker volume kullanılmalıdır.
-
-# 9. DOCKER VE SUNUCU
-
-Proje Docker Compose ile çalışmalıdır.
-
-İlk sürümde temel servisler:
-
-- n8n
-- PostgreSQL
-
-Gerekirse daha sonra reverse proxy ve ek servisler eklenebilir.
-
-Sunucu ortamı:
-
-- Windows 10/11.
-- 8 GB RAM.
-- Docker kurulu.
-- İnternet bağlantısı mevcut.
-- 1–5 eş zamanlı kullanıcı hedefi.
-
-Sistem kaynakları verimli kullanılmalıdır.
-
-Docker Compose dosyası hazırlanmalıdır.
-
-Veritabanı ve n8n verileri container silindiğinde kaybolmamalıdır.
-
-Kurulum, başlatma, durdurma, güncelleme ve yedekleme adımları README dosyasında anlatılmalıdır.
-
-Sunucu paylaşımı ve uzaktan erişim kararı yapılandırılabilir olmalıdır. Güvenlik değerlendirmesi yapılmadan yönetim panelini internete açma.
-
-# 10. PROJE KLASÖR YAPISI
-
-Aşağıdaki yapıyı oluştur:
-
-ai-lead-hunter/
-
-├── docker-compose.yml
-
-├── .env.example
-
-├── .gitignore
-
-├── README.md
-
-├── database/
-
-│   ├── init.sql
-
-│   └── migrations/
-
-├── n8n/
-
-│   └── workflows/
-
-│       ├── wf-01-company-discovery.json
-
-│       ├── wf-02-company-enrichment.json
-
-│       ├── wf-03-decision-maker-discovery.json
-
-│       ├── wf-04-ai-lead-analysis.json
-
-│       ├── wf-05-lead-qualification.json
-
-│       ├── wf-06-compliance-gate.json
-
-│       ├── wf-07-email-generation.json
-
-│       ├── wf-08-email-sending.json
-
-│       ├── wf-09-reply-management.json
-
-│       └── wf-10-reporting.json
-
-├── docs/
-
-│   ├── architecture.md
-
-│   ├── compliance.md
-
-│   ├── deployment.md
-
-│   └── operations.md
-
-└── backups/
-
-Bu yapıyı gerektiğinde geliştirebilirsin. Ancak gereksiz klasör ve servis ekleme.
-
-# 11. ENVIRONMENT VARIABLES
-
-.env.example dosyasını oluştur.
-
-Örnek:
-
-POSTGRES_DB=ai_lead_hunter
-
-POSTGRES_USER=app_user
-
-POSTGRES_PASSWORD=CHANGE_ME
-
-N8N_ENCRYPTION_KEY=CHANGE_ME_TO_LONG_RANDOM_SECRET
-
-N8N_HOST=localhost
-
-N8N_PROTOCOL=http
-
-N8N_PORT=5678
-
-AI_PROVIDER=CHANGE_ME
-
-AI_API_KEY=CHANGE_ME
-
-AI_MODEL=CHANGE_ME
-
-EMAIL_PROVIDER=CHANGE_ME
-
-EMAIL_API_KEY=CHANGE_ME
-
-EMAIL_FROM_NAME=CHANGE_ME
-
-EMAIL_FROM_ADDRESS=CHANGE_ME
-
-DAILY_COMPANY_DISCOVERY_LIMIT=20
-
-DAILY_EMAIL_SEND_LIMIT=CHANGE_ME
-
-MINIMUM_LEAD_SCORE=70
-
-Gerçek API anahtarlarını hiçbir zaman .env.example içine yazma.
-
-.env dosyası Git'e gönderilmemelidir.
-
-# 12. HATA YÖNETİMİ VE İZLEME
-
-Her workflow için:
-
-- Hata yakalama.
-- Hata loglama.
-- Sınırlı tekrar deneme.
-- Başarısız işlem takibi.
-- Bildirim mekanizması.
-
-oluşturulmalıdır.
-
-Aynı işlem iki kez çalıştırıldığında mükerrer firma veya e-posta oluşmamalıdır.
-
-API limitlerine uyulmalıdır.
-
-İşlem hataları sessizce geçiştirilmemelidir.
-
-Global PAUSE_SEND değişkeni oluştur.
-
-Bu değişken aktif olduğunda hiçbir pazarlama e-postası gönderilmemelidir.
-
-# 13. GELİŞTİRME AŞAMALARI
-
-Projeyi aşamalı olarak geliştir.
-
-## Aşama 1: Altyapı
-
-- Proje klasörlerini oluştur.
-- Docker Compose dosyasını hazırla.
-- n8n ve PostgreSQL servislerini çalıştır.
-- Kalıcı volume yapılandırmasını yap.
-- Bağlantıları test et.
-
-## Aşama 2: Veritabanı
-
-- Tabloları oluştur.
-- Foreign key yapılarını kur.
-- Index ve unique constraint ekle.
-- Migration sistemi oluştur.
-
-## Aşama 3: Firma keşfi
-
-- İlk veri kaynaklarını entegre et.
-- Firma keşif workflow'unu oluştur.
-- Mükerrer kayıt kontrolünü test et.
-- Kaynak takibini uygula.
-
-## Aşama 4: AI analizi
-
-- AI API bağlantısını oluştur.
-- Firma analizi workflow'unu geliştir.
-- JSON çıktısını doğrula.
-- Puanlama sistemini test et.
-- Model maliyetini ve kullanımını izle.
-
-## Aşama 5: LinkedIn ve karar verici araştırması
-
-- İzin verilen LinkedIn entegrasyon seçeneklerini araştır.
-- Resmi API ve erişim şartlarını doğrula.
-- Karar verici pozisyonlarını belirle.
-- Yetkisiz scraping veya otomatik mesajlaşma kullanma.
-- LinkedIn entegrasyonu kullanılamazsa diğer kaynaklarla çalışmayı sürdür.
-
-## Aşama 6: Hukuki kontrol ve e-posta
+## Ertelenen aşama: Hukuki kontrol ve e-posta
 
 - Compliance Gate oluştur.
 - Suppression list sistemini kur.
@@ -786,93 +896,3 @@ Projeyi aşamalı olarak geliştir.
 
 Canlı pazarlama gönderimleri hukuki, teknik ve operasyonel kontroller tamamlanmadan etkinleştirilmemelidir.
 
-## Aşama 7: Raporlama ve izleme
-
-- Günlük rapor oluştur.
-- Haftalık rapor oluştur.
-- Hata bildirimlerini ekle.
-- Gönderim performansını takip et.
-- Global durdurma mekanizmasını test et.
-
-## Aşama 8: Pilot kullanım
-
-- Önce test verileriyle çalıştır.
-- Gerçek firmaları kontrollü şekilde analiz et.
-- Hukuki uygunluk kayıtlarını doğrula.
-- Sınırlı pilot başlat.
-- Sonuçları ölç.
-- Hataları düzelt.
-- Kademeli olarak genişlet.
-
-# 14. TEST VE KABUL KRİTERLERİ
-
-Proje tamamlandığında aşağıdaki koşullar sağlanmalıdır:
-
-1. Docker Compose sorunsuz çalışmalı.
-2. n8n ve PostgreSQL bağlantısı kurulmalı.
-3. Veriler container yeniden başlatıldığında korunmalı.
-4. Firma keşfi çalışmalı.
-5. Mükerrer firma kayıtları engellenmeli.
-6. Firma kaynakları saklanmalı.
-7. AI analizleri yapılandırılmış JSON üretmeli.
-8. AI kanıtsız bilgileri gerçek gibi sunmamalı.
-9. Lead score hesaplanmalı.
-10. Karar verici kayıtları kaynaklarıyla saklanmalı.
-11. LinkedIn kurallarını ihlal eden otomasyon bulunmamalı.
-12. Compliance Gate olmadan e-posta gönderilememeli.
-13. Belirsiz hukuki durum MANUAL_REVIEW olmalı.
-14. Ret verilen adresler tekrar gönderimden engellenmeli.
-15. Mükerrer e-posta gönderimi engellenmeli.
-16. E-posta gönderimleri loglanmalı.
-17. Global gönderim durdurma çalışmalı.
-18. Günlük rapor oluşturulmalı.
-19. Yedekleme ve geri yükleme test edilmeli.
-20. API anahtarları kaynak kodunda bulunmamalı.
-
-# 15. CLAUDE İÇİN GELİŞTİRME TALİMATLARI
-
-Bu doküman projenin ana teknik şartnamesidir.
-
-Projeyi sıfırdan oluştururken aşağıdaki kurallara uy:
-
-1. Önce mimariyi ve klasör yapısını oluştur.
-2. Ardından Docker altyapısını hazırla.
-3. Sonra veritabanı tablolarını ve migration dosyalarını oluştur.
-4. Workflow'ları küçük ve bağımsız parçalar halinde geliştir.
-5. Her aşamadan sonra test gerçekleştir.
-6. Çalışmayan kodu tamamlanmış olarak gösterme.
-7. Gerçek olmayan API endpointleri uydurma.
-8. Doğrulanmamış LinkedIn API erişimi varmış gibi davranma.
-9. Gerçek olmayan hukuki onay veya izin kayıtları oluşturma.
-10. API anahtarlarını ve şifreleri kod içine yazma.
-11. n8n workflow JSON dosyaları içe aktarılabilir olmalı.
-12. SQL dosyaları tekrar çalıştırma ve migration mantığı açısından güvenli olmalı.
-13. Hataları ve kurulum adımlarını README dosyasına yaz.
-14. Testler için sahte firma ve iletişim verileri kullan.
-15. Gerçek kişilere izinsiz iletişim gönderme.
-16. Canlı gönderim özelliğini başlangıçta kapalı tut.
-17. Hukuki kontrol mekanizmasını atlatılabilir şekilde tasarlama.
-18. Gereksiz teknoloji ve karmaşıklık ekleme.
-19. Kodları modüler ve bakımı kolay şekilde yaz.
-20. Projenin sonunda tüm dosyaların ve test sonuçlarının listesini sun.
-
-Bir entegrasyon için gerekli API anahtarı veya hesap erişimi yoksa entegrasyonu uydurma. Bunun yerine gerekli kullanıcı yapılandırmasını ve kurulum adımlarını açıkla.
-
-Eksik yapılandırma varsa sistemi güvenli biçimde durdur.
-
-# 16. PROJENİN TEMEL PRENSİBİ
-
-Bu sistemin başarısı çok sayıda e-posta göndermekle ölçülmemelidir.
-
-Önemli olan:
-
-- Doğru firmayı bulmak.
-- Doğru karar vericiyi belirlemek.
-- Gerçek bir iş ihtiyacını tespit etmek.
-- Uygun hizmeti önermek.
-- Hukuka uygun iletişim kurmak.
-- Olumlu satış fırsatları oluşturmaktır.
-
-Kalite, güvenlik, doğruluk ve sürdürülebilirlik gönderim hacminden daha önemlidir.
-
-**Son hedef:** Minimum manuel çalışma ile Türkiye'deki potansiyel müşterileri keşfeden, analiz eden, sınıflandıran ve hukuken uygun olduğu doğrulanmış adaylarla otomatik satış iletişimi kurabilen bir AI Lead Hunter sistemi geliştirmek.

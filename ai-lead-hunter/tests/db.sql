@@ -1,0 +1,111 @@
+-- Veritabani kurallari testi. Her sey tek transaction'da yapilir ve geri alinir.
+-- Calistirma: scripts/test.ps1  (testler app_user yetkisiyle kosar)
+\set ON_ERROR_STOP on
+BEGIN;
+-- Testler app_user yetkileriyle calisir (gecici yetki ROLLBACK ile geri alinir).
+GRANT TEMPORARY ON DATABASE leadhunter TO app_user;
+SET LOCAL ROLE app_user;
+
+CREATE OR REPLACE FUNCTION pg_temp.assert(ok boolean, label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  IF ok IS NOT TRUE THEN RAISE EXCEPTION 'BASARISIZ: %', label; END IF;
+  RAISE NOTICE 'gecti: %', label;
+END $$;
+
+CREATE OR REPLACE FUNCTION pg_temp.fails(stmt text, label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    EXECUTE stmt;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'gecti: %', label; RETURN;
+  END;
+  RAISE EXCEPTION 'BASARISIZ (hata bekleniyordu): %', label;
+END $$;
+
+-- normalizasyon
+SELECT pg_temp.assert(normalize_domain('HTTPS://WWW.Ornek-Test.test/tr/iletisim?x=1') = 'ornek-test.test', 'domain: sema, www, yol');
+SELECT pg_temp.assert(normalize_domain('ornek.test:8080/') = 'ornek.test', 'domain: port');
+SELECT pg_temp.assert(normalize_domain('https://facebook.com/birfirma') IS NULL, 'domain: ortak platform sayilmaz');
+SELECT pg_temp.assert(normalize_domain('https://tr.linkedin.com/company/x') IS NULL, 'domain: alt alan adli ortak platform');
+SELECT pg_temp.assert(normalize_domain('') IS NULL, 'domain: bos');
+SELECT pg_temp.assert(normalize_name('ÖRNEK İNŞAAT Ltd. Şti.') = normalize_name('örnek inşaat'), 'ad: Turkce harf ve sirket eki');
+SELECT pg_temp.assert(normalize_name('IŞIK MAKİNA A.Ş.') = normalize_name('ışık makina'), 'ad: I/ı');
+
+-- mukerrer firma
+SELECT pg_temp.assert(import_company('{"company_name":"Test Makine","website":"https://www.testmakine.test","city":"Bursa","source_name":"test","source_url":"https://example.com/1"}'), 'ilk kayit eklenir');
+SELECT pg_temp.assert(NOT import_company('{"company_name":"Baska Ad","website":"http://testmakine.test/hakkimizda","city":"Konya","source_name":"test","source_url":"https://example.com/2"}'), 'ayni domain eklenmez');
+SELECT pg_temp.assert(import_company('{"company_name":"ÇINAR İNŞAAT","city":"BURSA","source_name":"test","source_url":"https://example.com/3"}'), 'sitesiz kayit eklenir');
+SELECT pg_temp.assert(NOT import_company('{"company_name":"Çınar İnşaat Ltd","city":"bursa","source_name":"test","source_url":"https://example.com/4"}'), 'ayni ad+sehir eklenmez');
+SELECT pg_temp.assert(import_company('{"company_name":"Face A","website":"https://facebook.com/a","city":"Bursa","source_name":"test","source_url":"https://example.com/5"}')
+   AND import_company('{"company_name":"Face B","website":"https://facebook.com/b","city":"Bursa","source_name":"test","source_url":"https://example.com/6"}'), 'ortak platform iki firmayi birlestirmez');
+SELECT pg_temp.assert(NOT import_company('{"company_name":"  ","source_name":"test","source_url":"https://example.com/7"}'), 'adsiz kayit eklenmez');
+SELECT pg_temp.assert(NOT import_company('{"company_name":"Kaynaksiz"}'), 'kaynaksiz kayit eklenmez');
+
+CREATE TEMP TABLE t ON COMMIT DROP AS SELECT id FROM companies WHERE domain = 'testmakine.test';
+
+-- puan araligi
+SELECT pg_temp.fails($$INSERT INTO lead_analysis(company_id, analysis_json, lead_score, confidence, analysis_model, input_hash)
+  SELECT id, '{}', 101, 0.5, 'm', 'h0' FROM t$$, 'puan 100 ustu reddedilir');
+
+-- tek temas kurali
+SELECT pg_temp.assert(create_outreach((SELECT id FROM t), 'Merhaba', 'Genel Müdür', 'gerekce') IS NOT NULL, 'ilk taslak');
+SELECT pg_temp.assert(create_outreach((SELECT id FROM t), 'Merhaba 2', 'CEO', 'gerekce') IS NULL, 'ikinci taslak acilmaz');
+SELECT pg_temp.fails($$INSERT INTO outreach(company_id, draft_text) SELECT id, 'x' FROM t$$, 'ikinci temas veritabaninda engellenir');
+
+-- durum gecisleri
+SELECT pg_temp.fails($$UPDATE outreach SET status='interested' WHERE company_id=(SELECT id FROM t)$$, 'gonderilmeden ilgileniyor olmaz');
+UPDATE outreach SET status = 'sent' WHERE company_id = (SELECT id FROM t);
+SELECT pg_temp.assert((SELECT sent_at IS NOT NULL FROM outreach WHERE company_id = (SELECT id FROM t)), 'sent_at yazilir');
+SELECT pg_temp.fails($$UPDATE outreach SET status='draft' WHERE company_id=(SELECT id FROM t)$$, 'taslaga donulemez');
+
+-- dislama kalicidir
+UPDATE outreach SET status = 'not_interested' WHERE company_id = (SELECT id FROM t);
+SELECT pg_temp.assert((SELECT excluded_at IS NOT NULL FROM companies WHERE id = (SELECT id FROM t)), 'firma dislanir');
+SELECT pg_temp.assert(EXISTS (SELECT 1 FROM suppression_list WHERE domain = 'testmakine.test'), 'suppression kaydi');
+SELECT pg_temp.fails($$UPDATE outreach SET status='sent' WHERE company_id=(SELECT id FROM t)$$, 'ilgilenmiyor geri alinamaz');
+SELECT pg_temp.fails($$UPDATE companies SET excluded_at = NULL WHERE id=(SELECT id FROM t)$$, 'dislama kaldirilamaz');
+DELETE FROM companies WHERE id = (SELECT id FROM t);
+SELECT pg_temp.assert(import_company('{"company_name":"Yeni Ad","website":"testmakine.test","city":"Bursa","source_name":"test","source_url":"https://example.com/8"}') IS FALSE, 'silinen dislanmis firma geri eklenmez');
+INSERT INTO companies(company_name, website, source_name, source_url) VALUES ('X', 'https://testmakine.test', 't', 'https://example.com');
+SELECT pg_temp.assert((SELECT excluded_at IS NOT NULL FROM companies WHERE domain = 'testmakine.test'), 'dogrudan eklense de dislanmis isaretlenir');
+SELECT pg_temp.assert(create_outreach((SELECT id FROM companies WHERE domain = 'testmakine.test'), 'x', 'x', 'x') IS NULL, 'dislanan firmaya taslak yok');
+SELECT pg_temp.fails($$DELETE FROM suppression_list$$, 'uygulama kullanicisi suppression silemez');
+
+-- en az yetki
+SELECT pg_temp.fails($$CREATE TABLE hack(x int)$$, 'uygulama kullanicisi tablo olusturamaz');
+SELECT pg_temp.fails($$DROP TABLE companies$$, 'uygulama kullanicisi tablo silemez');
+
+-- limit
+UPDATE app_settings SET value = '1' WHERE key = 'draft_daily_limit';
+SELECT pg_temp.assert(remaining_quota('draft') = 0, 'gunluk taslak limiti');
+SELECT pg_temp.assert(remaining_quota('discovery') >= 0, 'kesif limiti negatif olmaz');
+UPDATE app_settings SET value = 'true' WHERE key = 'automation_paused';
+SELECT pg_temp.assert(remaining_quota('discovery') = 0 AND remaining_quota('draft') = 0, 'durdurma limitleri sifirlar');
+
+-- panel token
+SELECT pg_temp.assert(panel_action('yanlis-token', 'pause', '{}') = 'GECERSIZ_OTURUM', 'gecersiz token reddi');
+INSERT INTO panel_tokens(token, expires_at) VALUES ('eski', now() - interval '1 minute'), ('yeni', now() + interval '1 hour');
+SELECT pg_temp.assert(panel_action('eski', 'resume', '{}') = 'GECERSIZ_OTURUM', 'suresi gecmis token reddi');
+SELECT pg_temp.assert(panel_action('yeni', 'resume', '{}') = 'TAMAM', 'devam ettir: islem');
+-- ayri ifade: STABLE fonksiyon ayni ifadedeki degisikligi gormez
+SELECT pg_temp.assert(setting('automation_paused') = 'false', 'devam ettir: ayar');
+SELECT pg_temp.assert(panel_action('yeni', 'pause', '{}') = 'TAMAM', 'durdur: islem');
+-- ayri ifade: STABLE fonksiyon ayni ifadedeki degisikligi gormez
+SELECT pg_temp.assert(setting('automation_paused') = 'true', 'durdur: ayar');
+SELECT pg_temp.assert(panel_action('yeni', 'drop_everything', '{}') = 'BILINMEYEN_ISLEM', 'bilinmeyen islem');
+SELECT pg_temp.assert(panel_action('yeni', 'status', '{"outreach_id":"abc","status":"sent"}') LIKE 'HATA%', 'bozuk girdi hata dondurur');
+
+-- elle karar verici girisi
+SELECT pg_temp.assert(panel_action('yeni', 'contact', jsonb_build_object('company_id', (SELECT id::text FROM companies WHERE company_name='Face A'),
+  'job_title', 'Genel Müdür', 'full_name', 'Deneme Kişi', 'source_url', 'https://www.linkedin.com/in/ornek')) = 'TAMAM', 'karar verici eklenir');
+SELECT pg_temp.assert(panel_action('yeni', 'contact', jsonb_build_object('company_id', (SELECT id::text FROM companies WHERE company_name='Face A'),
+  'job_title', 'CEO')) LIKE 'HATA%', 'kaynaksiz karar verici reddedilir');
+
+-- rapor
+SELECT pg_temp.assert((build_report('daily') ->> 'bulunan_firma')::int >= 3, 'gunluk rapor');
+SELECT build_report('daily');
+SELECT pg_temp.assert((SELECT count(*) FROM reports WHERE period_type = 'daily') = 1, 'rapor tekrar calisinca cogalmaz');
+SELECT pg_temp.assert(build_report('weekly') ? 'toplanti', 'haftalik rapor');
+
+ROLLBACK;
+\echo 'TUM VERITABANI TESTLERI GECTI'
