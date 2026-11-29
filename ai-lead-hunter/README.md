@@ -100,7 +100,7 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 | Gerçek Overpass sorgusu ve gerçek site okuma (küçük örnek) | Çalıştı |
 | **Gerçek AI API'si** | **Denenmedi** (anahtar yok) |
 | `openai_compatible` sağlayıcısı | Yalnızca birim testi |
-| Zamanlanmış tetikleme | Denenmedi; workflow'lar elle çalıştırıldı |
+| Zamanlanmış tetikleme | WF-05'in kendiliğinden çalıştığı görüldü; diğerlerinin zamanlaması beklenmedi |
 | Başka bir bilgisayar veya sunucu | Denenmedi |
 
 Testleri çalıştırmak (Node.js gerekir):
