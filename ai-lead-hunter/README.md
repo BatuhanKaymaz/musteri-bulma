@@ -29,8 +29,8 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
    |---|---|
    | `AI_PROVIDER` | `anthropic` veya `openai_compatible` |
    | `AI_API_KEY` | Sağlayıcınızdan aldığınız anahtar |
-   | `AI_MODEL` | Model adı (Anthropic'te ekonomik seçenek: `claude-haiku-5-5`) |
-   | `AI_BASE_URL` | Yalnızca `openai_compatible` için, ör. `https://.../v1` |
+   | `AI_MODEL` | Model adı. OpenAI için kullanılan: `gpt-4o-mini` |
+   | `AI_BASE_URL` | Yalnızca `openai_compatible` için. OpenAI: `https://api.openai.com/v1` |
    | `SENDER_NAME` | Adınız (taslaklarda aynen geçer) |
    | `SENDER_INTRO` | Sizi anlatan tek cümle |
    | `DISCOVERY_CITIES` | Taranacak iller, virgülle |
@@ -49,22 +49,32 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 4. "Gönderdim" deyin; cevap geldikçe durumu güncelleyin.
 5. "İlgilenmiyor" işaretlenen firma bir daha listeye gelmez (geri alınamaz).
 
-**İlk çalıştırma için beklemek istemiyorsanız:** n8n'de sırasıyla WF-01, WF-02, WF-04, WF-05, WF-07 workflow'larını açıp "Execute workflow" deyin.
+**İlk çalıştırma için beklemek istemiyorsanız:** n8n'de **AI Lead Hunter** workflow'unu açıp "Elle çalıştır" düğümünden "Execute workflow" deyin. Bütün aşamalar sırayla çalışır. (Panelde otomasyon durdurulmuşsa hiçbir iş alınmaz.)
 
 **CSV yüklemek:** `http://localhost:5678/form/csv-import` (panel parolasıyla). Sütunlar: `company_name, website, city, sector, source_url`. Dosya UTF-8 olmalı (Excel'de "CSV UTF-8" seçin).
 
-## Çalışma saatleri (İstanbul)
+## Workflow ve çalışma saatleri
 
-| Workflow | Ne zaman |
-|---|---|
-| WF-01 Firma keşfi | Her gün 07:00 |
-| WF-02 Site inceleme | 30 dakikada bir (10 firma) |
-| WF-04 AI analizi | Saat başı 10 geçe (5 firma) |
-| WF-05 Puanlama | Saat başı 25 geçe |
-| WF-07 Mesaj taslağı | 08:40–18:40 arası saat başı |
-| WF-10 Rapor | Her gün 23:50 |
+n8n'de tek workflow vardır: **AI Lead Hunter**. Tuvalde her satır bir iştir.
+
+- **08:00–18:00 arası saat başı** ve **23:50:** keşif → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
+- **Kendi tetikleyicisiyle:** CSV formu, takip paneli (açılış ve butonlar), hata kaydı
 
 Bilgisayar veya Docker kapalıyken kaçan çalışmalar sonradan tekrarlanmaz.
+
+## AI harcaması
+
+| Ayar (`.env`) | Varsayılan | Anlamı |
+|---|---|---|
+| `DAILY_ANALYSIS_LIMIT` | 10 | Günde en fazla analiz çağrısı (başarısızlar dahil) |
+| `DAILY_DRAFT_LIMIT` | 5 | Günde en fazla taslak |
+| `MINIMUM_LEAD_SCORE` | 50 | Bu puanın altına taslak yazılmaz |
+
+Site metni 6.000 karakterde kesilir. Aynı firma için analiz ve taslak en fazla 2 kez denenir. `gpt-4o-mini` ile denemede bir analiz yaklaşık 1.200, bir taslak yaklaşık 600 token tuttu; günlük limitler dolsa bile maliyet birkaç sentin altında kalır. Yine de OpenAI panelinde aylık harcama sınırı tanımlayın.
+
+> `gpt-4o-mini` **14 Ocak 2027'de kapatılacak.** O tarihten önce `AI_MODEL=gpt-6-luna` yapıp `setup.ps1` çalıştırın ([OpenAI kullanımdan kaldırma listesi](https://developers.openai.com/api/docs/deprecations)). Kod bu modele hazırdır ama onunla denenmedi.
+
+50'lik eşik az sayıda denemeye dayanır. İlk gerçek sonuçlardan sonra puanları gözden geçirip ayarlayın.
 
 ## Başlatma, durdurma, yedek
 
@@ -92,15 +102,15 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 
 | Alan | Durum |
 |---|---|
-| Birim testleri (24), veritabanı kuralları (58 kontrol) | Geçti |
-| Uçtan uca, sahte site/AI ile (34 kontrol) | Geçti |
+| Birim testleri (27) ve veritabanı kuralları | Geçti |
+| Uçtan uca, sahte site/AI ile (35 kontrol) | Geçti |
+| Gerçek OpenAI (`gpt-4o-mini`): analiz ve taslak, tam akış, hayali firmalarla | Çalıştı |
+| Gerçek OpenStreetMap sorgusu ve gerçek site okuma (küçük örnek) | Çalıştı |
 | Panel butonları, gerçek tarayıcıda (headless Edge) | Geçti |
 | Yedekleme, geri yükleme, bozuk yedeğin reddi | Geçti |
-| `setup.ps1` ile temiz kurulum ve tekrar çalıştırma | Geçti |
-| Gerçek Overpass sorgusu ve gerçek site okuma (küçük örnek) | Çalıştı |
-| **Gerçek AI API'si** | **Denenmedi** (anahtar yok) |
-| `openai_compatible` sağlayıcısı | Yalnızca birim testi |
-| Zamanlanmış tetikleme | WF-05'in kendiliğinden çalıştığı görüldü; diğerlerinin zamanlaması beklenmedi |
+| Temiz kurulum ve tekrar çalıştırma | Geçti |
+| **Gerçek firmalarda analiz ve taslak kalitesi** | **Denenmedi** |
+| Anthropic sağlayıcısı | Yalnızca birim testi |
 | Başka bir bilgisayar veya sunucu | Denenmedi |
 
 Testleri çalıştırmak (Node.js gerekir):

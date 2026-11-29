@@ -29,6 +29,8 @@ Alınan kararlar:
 - **LinkedIn:** Otomatik veri çekme, bağlantı isteği veya mesaj gönderimi yoktur. Sistem LinkedIn sunucularına istek atmaz; yalnızca kullanıcının tıklayacağı bir arama bağlantısı gösterir.
 - **Keşif kaynağı:** OpenStreetMap (Overpass API, ODbL atfı ile) ve kullanıcının yüklediği CSV. Google Places ana kaynak değildir; içeriğinin kalıcı saklanması kısıtlıdır.
 - **Karar vericiler:** AI hedef pozisyonu önerir, kişiyi kullanıcı elle girer.
+- **Tek workflow:** Bölüm 6 ve 10'daki ayrı workflow dosyaları yerine bütün aşamalar tek bir **AI Lead Hunter** workflow'undadır.
+- **AI:** OpenAI `gpt-4o-mini` (14 Ocak 2027'de kapatılacak). Günde en fazla 10 analiz ve 5 taslak; puan eşiği 50.
 - **Tek temas:** Bir firma için yalnızca bir temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. İkisi de veritabanı seviyesinde uygulanır.
 - **Çalışma yeri:** Kullanıcının kendi bilgisayarı (Windows, Docker). Sunucuya taşınabilir.
 - **Gönderici kimliği:** Şirket unvanı veya MERSİS zorunlu alan değildir; kişi adı ve kısa tanıtım yapılandırılır.

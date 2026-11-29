@@ -10,7 +10,7 @@ Tarayıcı ──127.0.0.1:5678──> n8n ──backend ağı (internete kapal�
 |---|---|
 | `postgres` | İki veritabanı: `leadhunter` (uygulama), `n8n` (n8n'in kendi verisi). Port yayınlamaz. |
 | `migrate` | Her kurulumda bir kez çalışır: roller, migration'lar, `.env` ayarları. |
-| `n8n` | Workflow'lar, panel ve CSV formu. |
+| `n8n` | Tek workflow (**AI Lead Hunter**): işlem hattı, panel, CSV formu, hata kaydı. |
 
 ## Temel karar: kurallar veritabanında
 
@@ -27,10 +27,13 @@ Uygulama kullanıcısı tablo oluşturamaz, silemez; `suppression_list` kaydın�
 ## Akış
 
 ```
-WF-01 / CSV ─> companies ─> WF-02 (site metni) ─> WF-04 (AI) ─> WF-05 (puan) ─> WF-07 (taslak) ─> outreach ─> Panel
+Zamanlama / Elle ─> 1 keşif ─> 2 site inceleme ─> 3 AI analizi ─> 4 puanlama ─> 5 taslak ─> 6 rapor
+CSV formu ─> companies        Panel <─> outreach        Hata tetikleyici ─> workflow_errors
 ```
 
-Her workflow veritabanındaki duruma bakıp işini alır; biri durursa diğerleri çalışmaya devam eder. Hatalar WF-00 ile `workflow_errors` tablosuna yazılır ve panelde görünür. Dış bildirim (e-posta, SMS) yoktur.
+Tek tetikleyici aşamaları tuvaldeki sırayla (yukarıdan aşağıya) yürütür. Her aşama işini veritabanındaki duruma bakarak alır; yapacak işi olmayan aşama diğerlerini durdurmaz. Keşif, site okuma ve AI hataları kaydedilip akış sürer. Veritabanı hatası gibi beklenmedik bir hata o çalışmayı durdurur ve panelde görünür; sonraki çalışma kaldığı yerden devam eder. Dış bildirim yoktur.
+
+Hata kayıtlarındaki `WF-01`, `WF-04`, `WF-07` etiketleri sırasıyla keşif, analiz ve taslak aşamalarıdır.
 
 ## Puanlama
 
@@ -60,6 +63,7 @@ Workflow değiştirmek için kaynağı düzenleyin, `node n8n/build.mjs` ve ard�
 
 ## Şartnameden farklar
 
-- WF-03 ayrı workflow değildir: AI hedef pozisyonu önerir, kişiyi panelden siz girersiniz.
+- Şartname her işlevi ayrı workflow olarak istiyordu; kullanıcı isteğiyle tek workflow'da birleştirildi.
+- WF-03 ayrı bir aşama değildir: AI hedef pozisyonu önerir, kişiyi panelden siz girersiniz.
 - WF-06, WF-08, WF-09 ve e-posta tabloları sürüm 2'ye ertelendi.
 - Keşif kaynağı OpenStreetMap ve CSV'dir; LinkedIn ve Google Places kullanılmaz.
