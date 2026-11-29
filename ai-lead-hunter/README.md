@@ -33,7 +33,7 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
    | `AI_BASE_URL` | Yalnızca `openai_compatible` için. OpenAI: `https://api.openai.com/v1` |
       | `SENDER_INTRO` | Sizi anlatan tek cümle (boşsa taslak üretilmez) |
    | `FOLLOWUP_MESSAGE` | Bağlantı kabul edilince göndereceğiniz sabit mesaj. Tek satır, çift tırnak içinde; satır sonu için `\n` |
-   | `DISCOVERY_CITIES` | Taranacak iller, virgülle (örnek dosyada 81 ilin tamamı) |
+   | `DISCOVERY_CITIES` | Taranacak iller, virgülle. Şu an: `Ankara` |
 
 2. `setup.ps1` betiğini tekrar çalıştırın. `.env` her değiştiğinde bunu yapın.
 3. `http://localhost:5678` adresinde n8n hesabınızı oluşturun (ilk giren kişi yönetici olur; hemen yapın).
@@ -55,13 +55,15 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 
 > **Ücretsiz LinkedIn hesabında notlu bağlantı isteği ayda yaklaşık 5 tanedir.** Hakkınız bitince isteği notsuz gönderin; sabit mesaj yine kullanılabilir.
 
-**İl taraması:** her aramada henüz taranmamış bütün iller (81) tek tek sorgulanır; bir il günde bir kez başarıyla taranır. Ücretsiz OpenStreetMap sunucusu sık sık dolu olur; hata veren iller en erken 90 dakika sonraki çalışmada yeniden denenir. Her ilden en fazla `DISCOVERY_PER_CITY_LIMIT` (3) yeni firma eklenir. Her il alındığı anda kaydedilir. Tam tarama uzun sürer (sunucu doluyken yapılan denemede 31 dakika); diğer aşamalar tarama bitince çalışır. Site inceleme (çalışma başına 10 firma) ve AI analizi (günde 10) illere dağıtılır, bu yüzden bütün illerin analiz edilmesi günler alır.
+**İl taraması:** şu an yalnızca **Ankara** taranır. İl günde bir kez başarıyla taranır ve her taramada en fazla `DISCOVERY_PER_CITY_LIMIT` (10) yeni firma eklenir. Ücretsiz OpenStreetMap sunucusu zaman zaman dolu olur; sorgu hata verirse en erken 90 dakika sonraki çalışmada yeniden denenir. Ankara denemelerinde tarama yaklaşık 1 dakika sürdü. `https://overpass-api.de/api/status` sayfasının tarayıcıda açılmaması tek başına sorun değildir; uygulama o sayfayı kullanmaz.
+
+**81 ile geçmek için** (Ankara'dan müşteri bulunduktan sonra): `.env.example` içindeki yorum satırında duran il listesini `.env` dosyasındaki `DISCOVERY_CITIES` satırına kopyalayın, `DISCOVERY_PER_CITY_LIMIT=3` yapın ve `setup.ps1` çalıştırın. 81 ilin tamamının gerçek sunucuda taranması henüz başarılamadı.
 
 ## Workflow ve çalışma saatleri
 
 n8n'de tek workflow vardır: **AI Lead Hunter**. Tuvalde her satır bir iştir.
 
-- **08:00–18:00 arası saat başı** ve **23:50:** keşif (bütün iller) → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
+- **08:00–18:00 arası saat başı** ve **23:50:** keşif (seçili iller) → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
 - **Kendi tetikleyicisiyle:** CSV formu, takip paneli (açılış ve butonlar), hata kaydı
 
 Bilgisayar veya Docker kapalıyken kaçan çalışmalar sonradan tekrarlanmaz.
@@ -97,7 +99,7 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 
 ## Bilmeniz gereken sınırlar
 
-- **OpenStreetMap kapsamı dardır.** Ölçümde web sitesi kayıtlı firma sayısı Bursa'da 99, Konya'da 66 çıktı. Günlük 20 limitiyle bir il birkaç günde tükenir. Asıl besleme kaynağınız CSV olacaktır.
+- **OpenStreetMap kapsamı dardır.** Yalnızca haritada web sitesi kayıtlı işletmeler bulunur; Ankara için 29 Kasım 2026 denemesinde bu sayı 380 idi. Günde 10 firmayla yaklaşık 38 günde tükenir. Ek firmaları CSV ile yükleyebilirsiniz.
 - **Kayıtların bir kısmı eskidir.** 10 firmalık gerçek denemede 4 site kapanmış alan adına aitti. Panelde "sitesi okunamayan" olarak sayılır.
 - Yalnızca JavaScript ile içerik gösteren siteler okunamaz veya az metin verir.
 - AI yanılabilir. Mesajı göndermeden önce kanıtları kontrol edin.
@@ -109,7 +111,8 @@ Otomasyonu geçici durdurmak için panelde "Durdur" düğmesini kullanın.
 | Birim testleri (29) ve veritabanı kuralları | Geçti |
 | Uçtan uca, sahte site/AI ile (40 kontrol) | Geçti |
 | Gerçek `gpt-4o-mini`: bağlantı notu, 5 hayali firma, 2 tur | 10/10 not 200 karakter sınırında, imzasız |
-| **81 ilin gerçek OpenStreetMap sunucusunda taranması** | **Başarılamadı** (29 Kasım 2026: sunucu dolu, ardından erişilemedi) |
+| Gerçek Ankara taraması, n8n ile izole ortamda (29 Kasım 2026) | Çalıştı: 66 sn, 10 firma eklendi, 7 sitesi okundu, 3 okunamadı |
+| 81 ilin gerçek sunucuda taranması | Denendi, başarılamadı; şimdilik ertelendi |
 | Gerçek tek il sorgusu ve gerçek site okuma (küçük örnek, önceki sürüm) | Çalıştı |
 | Panel butonları (headless Edge), yedekten geri yükleme, temiz kurulum (önceki sürüm) | Geçti, bu sürümde tekrarlanmadı |
 | **Gerçek firmalarda analiz ve not kalitesi** | **Denenmedi** |
@@ -132,7 +135,7 @@ node tests\e2e.mjs                                          # izole ortamda uçt
 | Panelde "Eksik ayar" | `.env` doldurup `setup.ps1` çalıştırın |
 | Panelde "Oturum geçersiz" | Paneli yeniden açın (oturum 8 saat) |
 | Taslak oluşmuyor | Puan eşiği (`MINIMUM_LEAD_SCORE`), günlük limit ve "Son hatalar" bölümüne bakın |
-| Keşif hata verdi (502/429) | Overpass yoğun; sonraki gün tekrar dener |
+| Keşif hata verdi (502/504/429) | Harita sunucusu yoğun; en erken 90 dakika sonraki çalışmada yeniden dener |
 
 ## Belgeler
 

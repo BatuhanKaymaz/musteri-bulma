@@ -32,7 +32,7 @@ Alınan kararlar:
 - **Tek workflow:** Bölüm 6 ve 10'daki ayrı workflow dosyaları yerine bütün aşamalar tek bir **AI Lead Hunter** workflow'undadır.
 - **AI:** OpenAI `gpt-4o-mini` (14 Ocak 2027'de kapatılacak). Günde en fazla 10 analiz ve 5 taslak; puan eşiği 50.
 - **İki metin:** AI her firmaya en fazla 200 karakterlik bağlantı notu yazar; kabul sonrası sabit mesaj (`FOLLOWUP_MESSAGE`) elle gönderilir.
-- **Hedef bölge:** 81 ilin tamamı; her aramada hepsi birlikte taranır (il başına en fazla 3 yeni firma).
+- **Hedef bölge:** Şimdilik yalnızca Ankara (günde en fazla 10 yeni firma). Ankara'dan müşteri bulunduktan sonra 81 ile geçilecek (bütün iller her aramada birlikte, il başına en fazla 3 yeni firma).
 - **Tek temas:** Bir firma için yalnızca bir temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. İkisi de veritabanı seviyesinde uygulanır.
 - **Çalışma yeri:** Kullanıcının kendi bilgisayarı (Windows, Docker). Sunucuya taşınabilir.
 - **Gönderici kimliği:** Şirket unvanı veya MERSİS zorunlu alan değildir; kişi adı ve kısa tanıtım yapılandırılır.
@@ -557,8 +557,8 @@ Gereksiz klasör ve servis ekleme.
 - n8n: `N8N_ENCRYPTION_KEY`, `N8N_PORT`
 - Panel: `PANEL_USER`, `PANEL_PASSWORD`
 - AI: `AI_PROVIDER`, `AI_API_KEY`, `AI_MODEL`, `AI_BASE_URL`
-- Gönderici: `SENDER_NAME`, `SENDER_INTRO`
-- Hedef ve limitler: `DISCOVERY_CITIES`, `DAILY_COMPANY_DISCOVERY_LIMIT=20`, `DAILY_DRAFT_LIMIT=10`, `MINIMUM_LEAD_SCORE=70`
+- Metinler: `SENDER_INTRO`, `FOLLOWUP_MESSAGE`
+- Hedef ve limitler: `DISCOVERY_CITIES=Ankara`, `DISCOVERY_PER_CITY_LIMIT=10`, `DAILY_ANALYSIS_LIMIT=10`, `DAILY_DRAFT_LIMIT=5`, `MINIMUM_LEAD_SCORE=50`
 
 Gerçek API anahtarlarını hiçbir zaman `.env.example` içine yazma.
 

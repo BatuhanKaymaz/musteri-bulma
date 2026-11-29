@@ -59,7 +59,7 @@ return ctx.cities.map((city) => ({ json: { url: ctx.overpass_url, query: buildOv
       sendBody: true,
       contentType: 'form-urlencoded',
       bodyParameters: { parameters: [{ name: 'data', value: '={{ $json.query }}' }] },
-      options: { timeout: 90000 },
+      options: { timeout: 180000 },
     }, { onError: 'continueRegularOutput' }),
     code('Keşif: dönüştür', `${lib('osm.js')}
 const { city } = $('Keşif: sırayla').first().json;
@@ -67,7 +67,7 @@ let companies = [];
 let error = '';
 try {
   // Il basina limit veritabaninda uygulanir; mukerrer eleme icin fazlasi gonderilir.
-  companies = parseOverpass($input.first().json, city).slice(0, 200);
+  companies = parseOverpass($input.first().json, city).slice(0, 2000);
 } catch (e) {
   error = e.message;
 }
