@@ -32,11 +32,7 @@
           "interval": [
             {
               "field": "cronExpression",
-              "expression": "0 8-18 * * *"
-            },
-            {
-              "field": "cronExpression",
-              "expression": "50 23 * * *"
+              "expression": "30 10 * * *"
             }
           ]
         }

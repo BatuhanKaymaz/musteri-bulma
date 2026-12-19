@@ -63,7 +63,7 @@ Betik rastgele parolalarla `.env` oluşturur, veritabanını kurar, n8n'i başla
 
 n8n'de tek workflow vardır: **AI Lead Hunter**. Tuvalde her satır bir iştir.
 
-- **08:00–18:00 arası saat başı** ve **23:50:** keşif (seçili iller) → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
+- **Her gün 10:30:** keşif (seçili iller) → site inceleme (10 firma) → AI analizi (en fazla 5) → puanlama → taslak → rapor
 - **Kendi tetikleyicisiyle:** CSV formu, takip paneli (açılış ve butonlar), hata kaydı
 
 Bilgisayar veya Docker kapalıyken kaçan çalışmalar sonradan tekrarlanmaz.

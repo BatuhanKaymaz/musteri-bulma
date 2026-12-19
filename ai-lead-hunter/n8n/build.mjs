@@ -261,8 +261,7 @@ const errorLog = [sql('Hata: yaz', 'SELECT log_error($1, $2, $3, $4)',
 // (executionOrder v1: bir dal bitmeden sonraki baslamaz; bos dal digerlerini durdurmaz).
 const pipeline = [
   node('Zamanlama', 'scheduleTrigger', 1.2, { rule: { interval: [
-    { field: 'cronExpression', expression: '0 8-18 * * *' },
-    { field: 'cronExpression', expression: '50 23 * * *' },
+    { field: 'cronExpression', expression: '30 10 * * *' },
   ] } }),
   node('Elle çalıştır', 'manualTrigger', 1, {}),
 ];
