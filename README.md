@@ -1,0 +1,53 @@
+# AI Lead Hunter (musteri-bulma)
+
+Türkiye'deki küçük ve orta ölçekli işletmeleri (KOBİ) otomatik bulan, web sitelerini inceleyen, yapay zekâ ile puanlayan ve **LinkedIn için kişiselleştirilmiş mesaj taslağı** hazırlayan müşteri bulma sistemi. Tek kişilik freelance çalışma için tasarlandı.
+
+> **Sistem hiçbir mesajı kendisi göndermez.** Taslağı kullanıcı okur, LinkedIn'de elle gönderir ve sonucu panelde işaretler. LinkedIn'e otomatik istek atılmaz.
+
+## Nasıl çalışır?
+
+```
+OpenStreetMap / CSV ─► Firma keşfi ─► Web sitesi inceleme ─► AI analizi + puan ─► Mesaj taslağı ─► Takip paneli (elle gönderim)
+```
+
+1. **Keşif:** OpenStreetMap (Overpass API, yedek sunucu ile) ve CSV yükleme. Şimdilik Ankara, günde en fazla 10 yeni firma; büyük şirket, zincir ve kamu kurumları elenir.
+2. **İnceleme:** Firma sitesi taranır, eksikler kanıtlarıyla çıkarılır.
+3. **Puanlama ve taslak:** Yapay zekâ firmayı puanlar (eşik 50); en fazla 200 karakterlik bağlantı notu ve kabul sonrası sabit mesaj hazırlanır. Günlük sınır: 10 analiz, 5 taslak.
+4. **Takip paneli:** Hazır taslaklar, "LinkedIn'de ara" bağlantısı, gönderildi / ilgilenmiyor işaretleri, günlük ve haftalık rapor.
+
+Her firma için tek temas kaydı açılır; "ilgilenmiyor" denen firma tekrar listeye gelmez. Bu kurallar veritabanı seviyesinde uygulanır.
+
+## Teknoloji
+
+n8n (tek workflow) · PostgreSQL (SQL göçleri) · Docker Compose · Node.js (workflow kodu ve testler) · OpenAI uyumlu veya Anthropic API
+
+## Depo yapısı
+
+| Yol | İçerik |
+|---|---|
+| [`AI_Lead_Hunter.md`](AI_Lead_Hunter.md) | Ürün gereksinimleri ve kapsam kararları (sürüm 1.1) |
+| [`ai-lead-hunter/`](ai-lead-hunter/README.md) | Uygulama: kurulum, kullanım, workflow, veritabanı |
+| `ai-lead-hunter/database/migrations` | 001-008 numaralı şema ve kural göçleri |
+| `ai-lead-hunter/n8n/code` | Workflow'a gömülen kod: `osm.js`, `site.js`, `ai.js`, `panel.js` |
+| `ai-lead-hunter/tests` | Birim testleri, sahte servisler ve uçtan uca test (`e2e.mjs`) |
+| `ai-lead-hunter/docs` | Mimari, uyumluluk, dağıtım ve işletim belgeleri |
+
+## Hızlı başlangıç
+
+Docker Desktop açıkken, `ai-lead-hunter` klasöründe PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+Ardından `.env` dosyasını doldurun, betiği tekrar çalıştırın ve `http://localhost:5678` adresinde n8n hesabınızı oluşturun. Ayrıntılar: [`ai-lead-hunter/README.md`](ai-lead-hunter/README.md).
+
+## Tasarım kararları
+
+- **Uyumluluk önce:** Otomatik e-posta ve LinkedIn gönderimi bilerek ertelendi (sürüm 2); ayrıntı için [`ai-lead-hunter/docs/compliance.md`](ai-lead-hunter/docs/compliance.md).
+- **Veri kaynağı:** OpenStreetMap (ODbL atfı ile); Google Places ana kaynak değil, çünkü içeriğinin kalıcı saklanması kısıtlı.
+- **Dayanıklılık:** Harita sunucusu yanıt vermezse yedeğe geçilir, her il döngüde kaydedilir, süren tarama kilitlenir, arama günde bir kez 10:30'da çalışır.
+
+## Claude ile geliştirme
+
+Proje [Claude Code](https://claude.com/claude-code) ile geliştirilmiştir. Önce gereksinim belgesi ve kapsam kararları yazılmış, sonra göçler, workflow kodu ve testler bu belgeye göre küçük commit'lerle (`feat:`, `fix:`) eklenmiştir.
