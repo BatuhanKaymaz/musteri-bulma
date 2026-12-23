@@ -1,0 +1,19 @@
+{
+  "name": "lead-hunter-mcp",
+  "version": "1.0.0",
+  "description": "AI Lead Hunter icin salt okunur MCP sunucusu",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
+  }
+}

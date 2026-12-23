@@ -50,6 +50,15 @@ powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 
 Ardından `.env` dosyasını doldurun, betiği tekrar çalıştırın ve `http://localhost:5678` adresinde n8n hesabınızı oluşturun. Ayrıntılar: [`ai-lead-hunter/README.md`](ai-lead-hunter/README.md).
 
+## Claude için MCP sunucusu
+
+[`ai-lead-hunter/mcp`](ai-lead-hunter/mcp/README.md) klasöründeki **salt okunur MCP sunucusu**, firma, puan, taslak ve maliyet verisini Claude Code'a açar. Örnek sorular: "Ankara'daki en iyi 5 firma hangisi?", "Bekleyen taslakları göster", "Bu hafta yapay zekâ maliyeti ne kadar?"
+
+- 7 araç; hiçbiri veri yazmaz ya da serbest SQL çalıştırmaz.
+- Veritabanında yalnızca `SELECT` yetkili ayrı bir rol kullanır. Kişi verisi (`contacts`), ham site metni ve ayarlar bu role verilmez.
+- Rol sınırları veritabanı testlerinde, araçlar ise gerçek PostgreSQL'e karşı uçtan uca testlerde doğrulanır (`scripts/test-mcp.ps1`).
+- Depo kökündeki `.mcp.json`, sunucuyu Claude Code'a otomatik tanıtır.
+
 ## Tasarım kararları
 
 - **Uyumluluk önce:** Otomatik e-posta ve LinkedIn gönderimi bilerek ertelendi (sürüm 2); ayrıntı için [`ai-lead-hunter/docs/compliance.md`](ai-lead-hunter/docs/compliance.md).

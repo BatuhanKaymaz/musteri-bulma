@@ -20,7 +20,7 @@ Assert-Ok 'Docker baglantisi (Docker Desktop acik mi?)'
 
 if (-not (Test-Path .env)) {
     $text = [IO.File]::ReadAllText((Resolve-Path .env.example))
-    foreach ($key in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'N8N_DB_PASSWORD', 'PANEL_PASSWORD') {
+    foreach ($key in 'POSTGRES_PASSWORD', 'APP_DB_PASSWORD', 'N8N_DB_PASSWORD', 'MCP_DB_PASSWORD', 'PANEL_PASSWORD') {
         $text = $text -replace "(?m)^$key=CHANGE_ME\s*$", "$key=$(New-Secret 32)"
     }
     $text = $text -replace '(?m)^N8N_ENCRYPTION_KEY=\S+', "N8N_ENCRYPTION_KEY=$(New-Secret 48)"

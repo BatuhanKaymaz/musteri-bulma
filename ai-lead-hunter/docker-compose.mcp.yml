@@ -1,0 +1,15 @@
+# MCP sunucusu icin veritabanini YALNIZCA bu bilgisayara (127.0.0.1) acar.
+# Kullanim:  docker compose -f docker-compose.yml -f docker-compose.mcp.yml up -d postgres
+# Not: sonraki "docker compose up" komutlarinda da bu iki dosyayi birlikte verin; yoksa port kapanir.
+#
+# Asil "backend" agi internal oldugu icin Docker orada port yayinlayamaz; postgres'e
+# yalnizca port yayini icin ikinci bir ag eklenir. Disaridan erisim yine sadece 127.0.0.1'dir
+# ve baglanan rol (mcp_reader) yalnizca SELECT yetkisine sahiptir.
+services:
+  postgres:
+    networks: [backend, mcp_host]
+    ports:
+      - "127.0.0.1:${MCP_DB_PORT:-55432}:5432"
+
+networks:
+  mcp_host:

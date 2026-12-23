@@ -178,5 +178,25 @@ SELECT import_company(jsonb_build_object('company_name', n, 'city', il, 'website
 FROM (VALUES ('Ay 8', 'Aydın', 'http://ay8.test'), ('Ay 9', 'Aydın', 'http://ay9.test'), ('Bat 1', 'Batman', 'http://bat1.test')) v(n, il, w);
 SELECT pg_temp.assert((SELECT count(DISTINCT c.city) FROM jsonb_array_elements(ctx_enrichment(2) -> 'companies') e JOIN companies c ON c.id = (e ->> 'id')::bigint) = 2, 'inceleme iki ilden alir');
 
+-- MCP salt okunur rolu: yalnizca izin verilen tablo ve sutunlari okur, hicbir sey yazamaz
+RESET ROLE;
+SET LOCAL ROLE mcp_reader;
+SELECT pg_temp.assert((SELECT count(*) FROM companies) > 0, 'mcp_reader: firmalari okur');
+SELECT pg_temp.assert((SELECT count(*) >= 0 FROM outreach), 'mcp_reader: temas kayitlarini okur');
+SELECT pg_temp.assert(fold_tr('İŞÇİ') = 'isci', 'mcp_reader: fold_tr calistirir');
+SELECT pg_temp.fails('SELECT site_text FROM companies', 'mcp_reader: ham site metnini okuyamaz');
+SELECT pg_temp.fails('SELECT generic_email FROM companies', 'mcp_reader: genel e-postayi okuyamaz');
+SELECT pg_temp.fails('SELECT * FROM companies', 'mcp_reader: SELECT * ile yasak sutuna ulasamaz');
+SELECT pg_temp.fails('SELECT * FROM contacts', 'mcp_reader: kisi verisini okuyamaz');
+SELECT pg_temp.fails('SELECT * FROM app_settings', 'mcp_reader: ayarlari okuyamaz');
+SELECT pg_temp.fails('SELECT * FROM panel_tokens', 'mcp_reader: panel anahtarlarini okuyamaz');
+SELECT pg_temp.fails('SELECT * FROM suppression_list', 'mcp_reader: dislama listesini okuyamaz');
+SELECT pg_temp.fails('UPDATE companies SET city = ''x''', 'mcp_reader: firma guncelleyemez');
+SELECT pg_temp.fails('UPDATE outreach SET status = ''sent''', 'mcp_reader: durum degistiremez');
+SELECT pg_temp.fails('INSERT INTO outreach_events(status) VALUES (''x'')', 'mcp_reader: kayit ekleyemez');
+SELECT pg_temp.fails('DELETE FROM reports', 'mcp_reader: silemez');
+SELECT pg_temp.fails('SELECT import_company(''{"company_name":"Sizinti","website":"https://sizinti.test","city":"Bursa","source_name":"test","source_url":"https://example.com/mcp"}'')', 'mcp_reader: yazan fonksiyonlari (import_company) calistiramaz');
+RESET ROLE;
+
 ROLLBACK;
 \echo 'TUM VERITABANI TESTLERI GECTI'

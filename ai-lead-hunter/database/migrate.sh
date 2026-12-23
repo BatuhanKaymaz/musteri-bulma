@@ -5,9 +5,12 @@ set -eu
 PSQL="psql -v ON_ERROR_STOP=1 -q"
 
 # --- roller ve veritabanlari (parolalar her calistirmada .env ile eslenir) ---
-$PSQL -d postgres -v app_pw="$APP_DB_PASSWORD" -v n8n_pw="$N8N_DB_PASSWORD" <<'SQL'
+# MCP_DB_PASSWORD bos ya da CHANGE_ME ise mcp_reader girisi kapali kalir.
+case "${MCP_DB_PASSWORD:-}" in CHANGE_ME*) MCP_DB_PASSWORD="" ;; esac
+$PSQL -d postgres -v app_pw="$APP_DB_PASSWORD" -v n8n_pw="$N8N_DB_PASSWORD" -v mcp_pw="${MCP_DB_PASSWORD:-}" <<'SQL'
 SELECT 'CREATE ROLE app_user LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
 SELECT 'CREATE ROLE n8n_user LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'n8n_user') \gexec
+SELECT 'CREATE ROLE mcp_reader NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'mcp_reader') \gexec
 ALTER ROLE app_user WITH LOGIN PASSWORD :'app_pw';
 ALTER ROLE n8n_user WITH LOGIN PASSWORD :'n8n_pw';
 SELECT 'CREATE DATABASE leadhunter' WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'leadhunter') \gexec
@@ -15,6 +18,15 @@ SELECT 'CREATE DATABASE n8n OWNER n8n_user' WHERE NOT EXISTS (SELECT 1 FROM pg_d
 REVOKE ALL ON DATABASE leadhunter FROM PUBLIC;
 REVOKE ALL ON DATABASE n8n FROM PUBLIC;
 GRANT CONNECT ON DATABASE leadhunter TO app_user;
+-- MCP sunucusu icin salt okunur rol (yetkiler migration 009'da).
+ALTER ROLE mcp_reader SET default_transaction_read_only = on;
+GRANT CONNECT ON DATABASE leadhunter TO mcp_reader;
+SELECT (:'mcp_pw' <> '') AS mcp_login \gset
+\if :mcp_login
+ALTER ROLE mcp_reader WITH LOGIN PASSWORD :'mcp_pw';
+\else
+ALTER ROLE mcp_reader WITH NOLOGIN;
+\endif
 SQL
 
 $PSQL -d leadhunter -f /database/init.sql
