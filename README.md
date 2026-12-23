@@ -4,6 +4,14 @@ Türkiye'deki küçük ve orta ölçekli işletmeleri (KOBİ) otomatik bulan, we
 
 > **Sistem hiçbir mesajı kendisi göndermez.** Taslağı kullanıcı okur, LinkedIn'de elle gönderir ve sonucu panelde işaretler. LinkedIn'e otomatik istek atılmaz.
 
+## Projenin amacı
+
+- **Yeni müşteri kazanmak:** Şirketi olmayan tek kişilik bir freelancer'ın, yazılım ve otomasyon hizmetlerine ihtiyacı olabilecek işletmeleri düzenli ve zahmetsiz bulabilmesi.
+- **Rastgele değil, hedefli arama:** Yalnızca e-posta toplamak yerine firmanın web sitesini ve faaliyetini inceleyip hangi hizmete en yatkın olduğunu belirlemek; zamanı en olası firmalara harcamak.
+- **Kişiselleştirilmiş ilk temas:** Her firmaya, kanıtlara dayanan kısa ve kendine özgü bir bağlantı notu hazırlamak.
+- **Kontrol kullanıcıda:** Spam ve platform kurallarını çiğnememek için mesajı gönderen hep insandır; sistem yalnızca araştırır, puanlar ve taslak yazar.
+- **Düşük maliyet ve sadelik:** Kendi bilgisayarında Docker ile çalışır, ücretsiz veri kaynağı (OpenStreetMap) kullanır, yapay zekâ harcamasını günlük sınırla sınırlar.
+
 ## Nasıl çalışır?
 
 ```
